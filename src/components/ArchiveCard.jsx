@@ -174,20 +174,36 @@ export default function ArchiveCard({ day, isActive, onHoverStart, onHoverEnd })
               UPCOMING
             </div>
           )}
-          {/* Image dimension hint */}
-          <div
-            style={{
-              position: 'absolute',
-              bottom: 10,
-              left: 16,
-              fontFamily: 'Space Grotesk, sans-serif',
-              fontSize: 9,
-              letterSpacing: '0.1em',
-              color: 'rgba(255,255,255,0.1)',
-            }}
-          >
-            IMG — 420 × 185
-          </div>
+          {/* GIF / image — shown when day.gif is provided */}
+          {day.gif ? (
+            <img
+              src={day.gif}
+              alt={`Day ${day.day} preview`}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                opacity: 0.72,
+                mixBlendMode: 'screen',
+              }}
+            />
+          ) : (
+            <div
+              style={{
+                position: 'absolute',
+                bottom: 10,
+                left: 16,
+                fontFamily: 'Space Grotesk, sans-serif',
+                fontSize: 9,
+                letterSpacing: '0.1em',
+                color: 'rgba(255,255,255,0.1)',
+              }}
+            >
+              IMG — 420 × 185
+            </div>
+          )}
           {/* Bottom gradient stripe */}
           <div
             style={{
