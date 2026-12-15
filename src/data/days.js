@@ -19,7 +19,7 @@ export const days = [
     shortTitle: "WHATSAPP IS QUIET.",
     description: "The day I decided that silence on a messaging platform was the loudest reason to start something new. This is how 90 days of digital creativity began.",
     category: 'CREATIVITY', status: 'live', date: 'DEC 14 2026', accent: '#00D4FF',
-    gif: '/day01.gif',
+    gif: '/Neon Icon Outage to LinkedIn Glow.gif',
   },
   {
     id: 2, day: '02', title: 'THE DISCIPLINE OF LESS',

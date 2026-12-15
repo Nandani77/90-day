@@ -185,7 +185,7 @@ export default function ArchiveCard({ day, isActive, onHoverStart, onHoverEnd })
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
-                opacity: 0.72,
+                opacity: 0.88,
                 mixBlendMode: 'screen',
               }}
             />
