@@ -1,7 +1,7 @@
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import ScrollTrigger from 'gsap/ScrollTrigger'
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { days } from '../data/days.js'
 
@@ -79,59 +79,83 @@ function TopTicker() {
 }
 
 /* ─────────────────────────────────────────────────
-   HERO SECTION — Interactive Glass Shatter
-   Phase 1: WhatsApp is down  →  mouse enter
-   Phase 2: Glass shatters    →  LinkedIn appears
+   HERO SECTION — Cinematic Glass Shatter
+   Phase 1 (load)   : Premium WhatsApp glass interface
+   Phase 2 (hover)  : Glass shatters with GSAP physics
+   Phase 3 (reveal) : LinkedIn emerges with positive energy
 ───────────────────────────────────────────────── */
 
-/* 10 glass shards (clip-path polygons) tiling the viewport */
+/* WhatsApp phone icon path */
+const WA_PATH =
+  'M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z'
+
+/* LinkedIn icon path */
+const LI_PATH =
+  'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z'
+
+/* 18 glass shards tiling the full viewport */
 const SHARDS = [
-  { clip: 'polygon(0% 0%, 44% 0%, 28% 46%, 0% 33%)',                      tx: -220, ty: -130, rot: -18 },
-  { clip: 'polygon(44% 0%, 68% 0%, 56% 34%, 28% 46%)',                     tx:   10, ty: -190, rot:   6 },
-  { clip: 'polygon(68% 0%, 100% 0%, 100% 28%, 70% 40%, 56% 34%)',          tx:  210, ty: -110, rot:  16 },
-  { clip: 'polygon(0% 33%, 28% 46%, 20% 70%, 0% 62%)',                     tx: -230, ty:   10, rot: -12 },
-  { clip: 'polygon(28% 46%, 56% 34%, 70% 40%, 64% 66%, 44% 74%, 20% 70%)', tx:  -20, ty:  -50, rot:  10 },
-  { clip: 'polygon(70% 40%, 100% 28%, 100% 58%, 80% 68%, 64% 66%)',        tx:  220, ty:   20, rot:  20 },
-  { clip: 'polygon(0% 62%, 20% 70%, 14% 100%, 0% 100%)',                   tx: -200, ty:  140, rot: -22 },
-  { clip: 'polygon(20% 70%, 44% 74%, 36% 100%, 14% 100%)',                 tx:  -55, ty:  200, rot:  -7 },
-  { clip: 'polygon(44% 74%, 64% 66%, 80% 68%, 70% 100%, 36% 100%)',        tx:   25, ty:  180, rot:   8 },
-  { clip: 'polygon(80% 68%, 100% 58%, 100% 100%, 70% 100%)',               tx:  200, ty:  140, rot:  24 },
+  { clip: 'polygon(0% 0%, 36% 0%, 22% 42%, 0% 30%)',                              tx: -280, ty: -180, rot: -20, blur: 10 },
+  { clip: 'polygon(36% 0%, 56% 0%, 48% 28%, 22% 42%)',                            tx:  -30, ty: -250, rot:   8, blur: 12 },
+  { clip: 'polygon(56% 0%, 76% 0%, 66% 22%, 48% 28%)',                            tx:   50, ty: -260, rot:  -6, blur: 11 },
+  { clip: 'polygon(76% 0%, 100% 0%, 100% 22%, 78% 30%, 66% 22%)',                 tx:  260, ty: -170, rot:  18, blur: 10 },
+  { clip: 'polygon(0% 30%, 22% 42%, 14% 60%, 0% 54%)',                            tx: -300, ty:  -40, rot: -15, blur:  9 },
+  { clip: 'polygon(22% 42%, 48% 28%, 44% 54%, 28% 62%, 14% 60%)',                 tx: -100, ty:  -60, rot:  12, blur:  8 },
+  { clip: 'polygon(48% 28%, 66% 22%, 78% 30%, 70% 52%, 54% 58%, 44% 54%)',        tx:   10, ty:  -40, rot:  -8, blur:  9 },
+  { clip: 'polygon(78% 30%, 100% 22%, 100% 50%, 82% 58%, 70% 52%)',               tx:  280, ty:  -20, rot:  20, blur:  9 },
+  { clip: 'polygon(0% 54%, 14% 60%, 8% 78%, 0% 74%)',                             tx: -290, ty:   60, rot: -18, blur:  9 },
+  { clip: 'polygon(14% 60%, 28% 62%, 22% 82%, 8% 78%)',                           tx: -170, ty:   90, rot:  -8, blur:  8 },
+  { clip: 'polygon(28% 62%, 44% 54%, 54% 58%, 48% 78%, 34% 86%, 22% 82%)',        tx:  -40, ty:   70, rot:  10, blur:  9 },
+  { clip: 'polygon(54% 58%, 70% 52%, 82% 58%, 74% 80%, 58% 86%, 48% 78%)',        tx:   50, ty:   65, rot:  -6, blur:  8 },
+  { clip: 'polygon(82% 58%, 100% 50%, 100% 72%, 86% 78%, 74% 80%)',               tx:  260, ty:   60, rot:  16, blur:  9 },
+  { clip: 'polygon(0% 74%, 8% 78%, 6% 100%, 0% 100%)',                            tx: -250, ty:  160, rot: -22, blur: 10 },
+  { clip: 'polygon(8% 78%, 22% 82%, 18% 100%, 6% 100%)',                          tx: -150, ty:  200, rot:  -8, blur: 11 },
+  { clip: 'polygon(22% 82%, 34% 86%, 58% 86%, 54% 100%, 18% 100%)',               tx:  -20, ty:  220, rot:   5, blur: 12 },
+  { clip: 'polygon(58% 86%, 74% 80%, 86% 78%, 82% 100%, 54% 100%)',               tx:   70, ty:  210, rot:   8, blur: 11 },
+  { clip: 'polygon(86% 78%, 100% 72%, 100% 100%, 82% 100%)',                      tx:  230, ty:  160, rot:  22, blur: 10 },
 ]
 
-/* Crack lines SVG (drawn on trigger) */
+/* Crack lines radiating from ~50%, 46% (WhatsApp logo center) */
 const CRACKS = [
-  'M 50 52 L 15 20', 'M 50 52 L 42 0',
-  'M 50 52 L 68 8',  'M 50 52 L 88 28',
-  'M 50 52 L 95 55', 'M 50 52 L 82 80',
-  'M 50 52 L 60 100','M 50 52 L 36 95',
-  'M 50 52 L 8 72',  'M 50 52 L 2 42',
-  'M 15 20 L 5 10',  'M 42 0 L 48 0',
-  'M 88 28 L 98 18', 'M 95 55 L 100 48',
-  'M 8 72 L 0 80',
+  'M50 46 L18 8', 'M50 46 L44 0', 'M50 46 L62 2', 'M50 46 L80 10',
+  'M50 46 L96 24', 'M50 46 L100 46', 'M50 46 L92 68',
+  'M50 46 L70 92', 'M50 46 L54 100', 'M50 46 L36 100',
+  'M50 46 L14 82', 'M50 46 L2 60', 'M50 46 L0 38',
+  'M18 8 L8 0', 'M80 10 L92 0', 'M96 24 L100 14',
+  'M92 68 L100 76', 'M70 92 L78 100', 'M14 82 L4 96',
 ]
 
 function HeroSection() {
-  const sectionRef = useRef()
-  const shardsRef = useRef()
-  const waLayerRef = useRef()
-  const waTextRef = useRef()
-  const liLayerRef = useRef()
+  const sectionRef  = useRef()
+  const shardsRef   = useRef()
+  const waLayerRef  = useRef()
+  const waCardRef   = useRef()
+  const liLayerRef  = useRef()
   const crackSvgRef = useRef()
-  const hintRef = useRef()
+  const flashRef    = useRef()
   const [shattered, setShattered] = useState(false)
 
-  /* Initial entrance: WhatsApp layer slides in */
-  useGSAP(
-    () => {
-      const wa = waLayerRef.current
-      const hint = hintRef.current
-      gsap.from(wa, { opacity: 0, duration: 0.8, ease: 'power2.out', delay: 0.3 })
-      gsap.from(hint, { opacity: 0, y: 10, duration: 0.6, delay: 1.2, ease: 'power2.out' })
-      /* Pulse hint */
-      gsap.to(hint, { opacity: 0.3, duration: 1.1, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 1.8 })
-    },
-    { scope: sectionRef },
-  )
+  /* Stable particle data */
+  const particles = useMemo(() =>
+    Array.from({ length: 22 }, (_, i) => ({
+      x: (i * 47 + 11) % 100,
+      y: (i * 61 + 23) % 100,
+      size: (i % 3) + 1.5,
+      opacity: 0.08 + (i % 5) * 0.06,
+      dur: 3 + (i % 4),
+      del: (i % 5) * 0.4,
+    })), [])
+
+  /* Entrance: WhatsApp card floats in */
+  useGSAP(() => {
+    const card = waCardRef.current
+    const hint = waLayerRef.current?.querySelector('.wa-hint')
+    gsap.from(card, { opacity: 0, y: 30, scale: 0.92, duration: 1, ease: 'power3.out', delay: 0.4 })
+    if (hint) {
+      gsap.from(hint, { opacity: 0, y: 8, duration: 0.6, delay: 1.6, ease: 'power2.out' })
+      gsap.to(hint, { opacity: 0.25, duration: 1.2, repeat: -1, yoyo: true, ease: 'sine.inOut', delay: 2.2 })
+    }
+  }, { scope: sectionRef })
 
   const triggerShatter = () => {
     if (shattered) return
@@ -139,43 +163,63 @@ function HeroSection() {
 
     const tl = gsap.timeline()
 
-    /* 1. Draw crack lines */
+    /* 1 — Draw crack lines fast */
     crackSvgRef.current.querySelectorAll('path').forEach((p, i) => {
-      const len = p.getTotalLength()
+      const len = p.getTotalLength ? p.getTotalLength() : 200
       gsap.set(p, { strokeDasharray: len, strokeDashoffset: len, opacity: 1 })
-      tl.to(p, { strokeDashoffset: 0, duration: 0.12, ease: 'none' }, i * 0.025)
+      tl.to(p, { strokeDashoffset: 0, duration: 0.1, ease: 'none' }, i * 0.018)
     })
 
-    /* 2. Flash + shards fly apart */
-    tl.to(waLayerRef.current, { opacity: 0.7, duration: 0.05 }, 0.18)
-    tl.to(waTextRef.current, { opacity: 0, duration: 0.15, ease: 'power2.in' }, 0.2)
+    /* 2 — Impact flash */
+    tl.to(flashRef.current, { opacity: 0.7, duration: 0.04 }, 0.14)
+    tl.to(flashRef.current, { opacity: 0, duration: 0.25, ease: 'power2.out' }, 0.18)
+
+    /* 3 — WA card micro-shake */
+    tl.to(waCardRef.current, { x: -6, duration: 0.04, ease: 'none' }, 0.12)
+    tl.to(waCardRef.current, { x: 8,  duration: 0.04, ease: 'none' }, 0.16)
+    tl.to(waCardRef.current, { x: 0,  duration: 0.04, ease: 'none' }, 0.20)
+
+    /* 4 — Shards fly apart */
     shardsRef.current.querySelectorAll('.shard').forEach((el, i) => {
       const d = SHARDS[i]
-      tl.to(
-        el,
-        { x: d.tx, y: d.ty, rotation: d.rot, opacity: 0, duration: 0.65, ease: 'power3.in' },
-        0.22 + i * 0.028,
-      )
+      tl.to(el, {
+        x: d.tx, y: d.ty,
+        rotation: d.rot,
+        scale: 0.85,
+        filter: `blur(${d.blur}px) brightness(1.8)`,
+        opacity: 0,
+        duration: 0.65 + (i % 3) * 0.08,
+        ease: 'power3.in',
+      }, 0.18 + i * 0.022)
     })
-    tl.to(waLayerRef.current, { opacity: 0, duration: 0.3, ease: 'power2.in' }, 0.28)
 
-    /* 3. Reveal LinkedIn content */
-    tl.to(liLayerRef.current, { opacity: 1, duration: 0.5, ease: 'power2.out' }, 0.55)
+    /* 5 — WA layer fades out */
+    tl.to(waLayerRef.current, { opacity: 0, duration: 0.4, ease: 'power2.in' }, 0.3)
 
-    const lines = liLayerRef.current.querySelectorAll('.li-hero-line')
-    const sub   = liLayerRef.current.querySelector('.li-hero-sub')
-    gsap.set([lines, sub], { opacity: 0, y: 50 })
-    tl.to(lines, { opacity: 1, y: 0, stagger: 0.1, duration: 0.9, ease: 'power4.out' }, 0.65)
-    tl.to(sub,   { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' }, 0.9)
+    /* 6 — Fade crack lines */
+    tl.to(crackSvgRef.current, { opacity: 0, duration: 0.35, ease: 'power2.in' }, 0.52)
 
-    /* 4. Fade crack lines */
-    tl.to(crackSvgRef.current, { opacity: 0, duration: 0.4, ease: 'power2.in' }, 0.5)
+    /* 7 — Reveal LinkedIn */
+    tl.to(liLayerRef.current, { opacity: 1, duration: 0.6, ease: 'power2.out' }, 0.58)
+    const liLines = liLayerRef.current.querySelectorAll('.li-line')
+    const liSub   = liLayerRef.current.querySelector('.li-sub')
+    const liCta   = liLayerRef.current.querySelector('.li-cta')
+    const liCard  = liLayerRef.current.querySelector('.li-card')
+    gsap.set([liLines, liSub, liCta, liCard], { opacity: 0, y: 40 })
+    tl.to(liCard,  { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' }, 0.65)
+    tl.to(liLines, { opacity: 1, y: 0, stagger: 0.09, duration: 0.8, ease: 'power4.out' }, 0.75)
+    tl.to(liSub,   { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, 0.95)
+    tl.to(liCta,   { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 1.05)
   }
+
+  /* Mobile: tap to trigger */
+  const handleTap = () => triggerShatter()
 
   return (
     <section
       ref={sectionRef}
       onMouseEnter={triggerShatter}
+      onClick={handleTap}
       style={{
         height: '100svh',
         position: 'relative',
@@ -186,183 +230,219 @@ function HeroSection() {
       }}
     >
 
-      {/* ── LAYER 1: LinkedIn / creative content (underneath) ── */}
+      {/* ══ LAYER A: LinkedIn reveal (underneath everything) ══ */}
       <div
         ref={liLayerRef}
-        style={{ position: 'absolute', inset: 0, opacity: 0 }}
+        style={{ position: 'absolute', inset: 0, opacity: 0, zIndex: 1 }}
       >
-        {/* 3D scene */}
-        <div style={{ position: 'absolute', inset: 0, opacity: 0.7 }}>
-          <Suspense fallback={null}>
-            <Day01Scene />
-          </Suspense>
+        {/* 3D scene bg */}
+        <div style={{ position: 'absolute', inset: 0, opacity: 0.65 }}>
+          <Suspense fallback={null}><Day01Scene /></Suspense>
         </div>
-        {/* Vignette */}
-        <div
-          style={{
-            position: 'absolute', inset: 0, pointerEvents: 'none',
-            background: 'radial-gradient(ellipse 55% 65% at 70% 50%, transparent 0%, rgba(6,6,6,0.6) 70%), linear-gradient(to bottom, rgba(6,6,6,0.2) 0%, transparent 30%, transparent 50%, rgba(6,6,6,1) 100%)',
-          }}
-        />
-        {/* Aqua glow */}
-        <div
-          style={{
-            position: 'absolute', bottom: 0, left: '-20%',
-            width: '60%', height: '50%', pointerEvents: 'none',
-            background: 'radial-gradient(ellipse, rgba(0,212,255,0.11) 0%, transparent 70%)',
-          }}
-        />
-        {/* Content */}
+        {/* Blue neon glow */}
+        <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 60% 60% at 50% 40%, rgba(0,119,181,0.18) 0%, transparent 70%)', pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom, rgba(6,6,6,0.15) 0%, transparent 25%, transparent 55%, rgba(6,6,6,1) 100%)', pointerEvents: 'none' }} />
+        {/* Aqua accent glow */}
+        <div style={{ position: 'absolute', bottom: 0, left: 0, width: '50%', height: '45%', background: 'radial-gradient(ellipse, rgba(0,212,255,0.09) 0%, transparent 70%)', pointerEvents: 'none' }} />
+
+        {/* LinkedIn content */}
         <div
           style={{
             position: 'absolute', inset: 0, zIndex: 5,
-            maxWidth: 1400, margin: '0 auto',
-            padding: 'clamp(80px,8vw,120px) clamp(24px,4vw,48px) clamp(40px,5vw,64px)',
             display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+            maxWidth: 1400, margin: '0 auto', width: '100%',
+            padding: 'clamp(72px,8vw,110px) clamp(24px,4vw,52px) clamp(36px,5vw,56px)',
           }}
         >
           {/* Top badge */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, letterSpacing: '0.16em', color: 'rgba(248,248,248,0.3)' }}>
-              DAY 01 / 090
-            </span>
-            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, letterSpacing: '0.14em', color: '#00D4FF', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#00D4FF', display: 'inline-block', boxShadow: '0 0 8px #00D4FF', animation: 'heroPulse 2s ease-in-out infinite' }} />
-              LINKEDIN — ACTIVE
-            </span>
+            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, letterSpacing: '0.16em', color: 'rgba(248,248,248,0.3)' }}>DAY 01 / 090</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#00D4FF', boxShadow: '0 0 10px #00D4FF', display: 'inline-block', animation: 'heroPulse 2s ease-in-out infinite' }} />
+              <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, letterSpacing: '0.14em', color: '#00D4FF' }}>LINKEDIN — ACTIVE</span>
+            </div>
           </div>
 
-          {/* LinkedIn reveal headline */}
-          <div>
-            <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.18em', color: 'rgba(0,212,255,0.6)', marginBottom: 24 }}>
-              CREATIVITY NEVER WENT OFFLINE.
+          {/* LinkedIn logo card + headline side by side */}
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 'clamp(24px,4vw,56px)', flexWrap: 'wrap' }}>
+
+            {/* LinkedIn logo */}
+            <div
+              className="li-card"
+              style={{
+                width: 'clamp(80px,10vw,130px)',
+                height: 'clamp(80px,10vw,130px)',
+                borderRadius: 20,
+                background: 'linear-gradient(135deg, #0A66C2 0%, #0077B5 60%, #00A0DC 100%)',
+                boxShadow: '0 0 60px rgba(0,119,181,0.5), 0 0 120px rgba(0,119,181,0.2), inset 0 1px 0 rgba(255,255,255,0.3)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                flexShrink: 0,
+                position: 'relative',
+              }}
+            >
+              <svg width="55%" height="55%" viewBox="0 0 24 24" fill="white">
+                <path d={LI_PATH} />
+              </svg>
+              {/* Shine */}
+              <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '50%', borderRadius: '20px 20px 0 0', background: 'linear-gradient(to bottom, rgba(255,255,255,0.18), transparent)', pointerEvents: 'none' }} />
             </div>
-            {[
-              { text: 'WHEN THE WORLD', color: '#f8f8f8' },
-              { text: 'GOES OFFLINE,', color: 'rgba(248,248,248,0.45)' },
-              { text: 'CREATIVITY', color: '#00D4FF' },
-              { text: 'STAYS ONLINE.', color: '#00D4FF' },
-            ].map(({ text, color }, i) => (
-              <div key={i} style={{ overflow: 'hidden', lineHeight: 0.9 }}>
-                <div
-                  className="li-hero-line"
-                  style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 'clamp(40px,8vw,120px)', letterSpacing: '-0.03em', color, display: 'block' }}
-                >
-                  {text}
-                </div>
+
+            {/* Headline text */}
+            <div style={{ flex: 1, minWidth: 260 }}>
+              <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.2em', color: 'rgba(0,212,255,0.6)', marginBottom: 16 }}>
+                GOOD MORNING — STAY CONNECTED
               </div>
-            ))}
+              {[
+                { text: 'PLATFORMS', color: 'rgba(248,248,248,0.5)' },
+                { text: 'GO DOWN.', color: '#f8f8f8' },
+                { text: 'YOUR WORK', color: '#00D4FF' },
+                { text: 'NEVER STOPS.', color: '#00D4FF' },
+              ].map(({ text, color }, i) => (
+                <div key={i} style={{ overflow: 'hidden', lineHeight: 0.88 }}>
+                  <div className="li-line" style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 'clamp(36px,7vw,106px)', letterSpacing: '-0.03em', color, display: 'block' }}>
+                    {text}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
-          {/* Sub */}
-          <div
-            className="li-hero-sub"
-            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 24, flexWrap: 'wrap' }}
-          >
-            <p style={{ fontFamily: 'Inter, sans-serif', fontSize: 'clamp(13px,1.4vw,16px)', lineHeight: 1.65, color: 'rgba(248,248,248,0.38)', maxWidth: 380, margin: 0 }}>
-              WhatsApp went quiet. My ideas didn't. So I turned silence into the loudest reason to start something new.
+          {/* Bottom bar */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 20 }}>
+            <p className="li-sub" style={{ fontFamily: 'Inter, sans-serif', fontSize: 'clamp(13px,1.4vw,16px)', lineHeight: 1.65, color: 'rgba(248,248,248,0.38)', maxWidth: 380, margin: 0 }}>
+              Stay connected. Keep building. Keep growing.
             </p>
-            <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, letterSpacing: '0.14em', color: 'rgba(248,248,248,0.2)' }}>
-              {day.date}
-            </div>
+            <a
+              className="li-cta"
+              href="https://www.linkedin.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, letterSpacing: '0.14em',
+                color: '#000', background: '#00D4FF',
+                padding: '10px 24px', textDecoration: 'none', fontWeight: 600,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              LET'S CONNECT ON LINKEDIN →
+            </a>
           </div>
         </div>
       </div>
 
-      {/* ── LAYER 2: WhatsApp "down" overlay background ── */}
+      {/* ══ LAYER B: WhatsApp glass interface ══ */}
       <div
         ref={waLayerRef}
         style={{
           position: 'absolute', inset: 0, zIndex: 10,
-          background: 'linear-gradient(145deg, #050c06 0%, #060a07 50%, #040606 100%)',
-        }}
-      />
-
-      {/* WhatsApp down — text content (separate from bg so it can fade independently) */}
-      <div
-        ref={waTextRef}
-        style={{
-          position: 'absolute', inset: 0, zIndex: 14,
-          display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-          maxWidth: 1400, margin: '0 auto', width: '100%',
-          padding: 'clamp(80px,8vw,120px) clamp(24px,4vw,48px) clamp(40px,5vw,64px)',
+          background: 'radial-gradient(ellipse 70% 70% at 50% 46%, rgba(6,20,8,0.95) 0%, #030806 100%)',
+          display: 'flex', flexDirection: 'column',
         }}
       >
+        {/* Floating particles */}
+        {particles.map((p, i) => (
+          <div key={i} style={{
+            position: 'absolute',
+            left: `${p.x}%`, top: `${p.y}%`,
+            width: p.size, height: p.size,
+            borderRadius: '50%',
+            background: `rgba(37,211,102,${p.opacity})`,
+            animation: `waFloat ${p.dur}s ease-in-out ${p.del}s infinite alternate`,
+            pointerEvents: 'none',
+          }} />
+        ))}
+
         {/* Top bar */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, letterSpacing: '0.16em', color: 'rgba(248,248,248,0.25)' }}>
-            DAY 01 / 090
-          </span>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'rgba(255,80,80,0.8)', display: 'inline-block', boxShadow: '0 0 8px rgba(255,80,80,0.5)', animation: 'heroPulse 1.5s ease-in-out infinite' }} />
-            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, letterSpacing: '0.14em', color: 'rgba(255,80,80,0.6)' }}>WHATSAPP — OFFLINE</span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', padding: 'clamp(72px,8vw,110px) clamp(24px,4vw,52px) 0', maxWidth: 1400, margin: '0 auto', width: '100%' }}>
+          <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, letterSpacing: '0.16em', color: 'rgba(248,248,248,0.2)' }}>DAY 01 / 090</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+            <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'rgba(255,70,70,0.9)', display: 'inline-block', boxShadow: '0 0 10px rgba(255,70,70,0.6)', animation: 'heroPulse 1.4s ease-in-out infinite' }} />
+            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, letterSpacing: '0.14em', color: 'rgba(255,80,80,0.55)' }}>WHATSAPP — SERVER DOWN</span>
           </div>
         </div>
 
-        {/* Center: WhatsApp down story */}
-        <div>
-          <div
-            style={{
-              fontFamily: 'Space Grotesk, sans-serif', fontSize: 10,
-              letterSpacing: '0.2em', color: 'rgba(255,80,80,0.4)',
-              marginBottom: 20,
-            }}
-          >
+        {/* Center: WhatsApp logo card */}
+        <div
+          ref={waCardRef}
+          style={{
+            flex: 1, display: 'flex', flexDirection: 'column',
+            alignItems: 'center', justifyContent: 'center',
+            gap: 24, padding: '0 24px',
+          }}
+        >
+          {/* Time stamp */}
+          <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.22em', color: 'rgba(255,80,80,0.4)', marginBottom: 8 }}>
             09:17 AM — DEC 14, 2026
           </div>
 
-          {/* Headline lines */}
-          {[
-            { text: 'OPENED', color: 'rgba(248,248,248,0.6)' },
-            { text: 'WHATSAPP.', color: 'rgba(248,248,248,0.6)' },
-            { text: 'SERVER', color: 'rgba(255,80,80,0.5)' },
-            { text: 'DOWN.', color: 'rgba(255,80,80,0.5)' },
-          ].map(({ text, color }, i) => (
-            <div key={i} style={{ lineHeight: 0.9 }}>
-              <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 'clamp(40px,8vw,120px)', letterSpacing: '-0.03em', color, display: 'block' }}>
-                {text}
-              </div>
-            </div>
-          ))}
+          {/* Glass logo orb */}
+          <div style={{ position: 'relative' }}>
+            {/* Outer glow rings */}
+            <div style={{ position: 'absolute', inset: -28, borderRadius: '50%', border: '1px solid rgba(37,211,102,0.08)', pointerEvents: 'none' }} />
+            <div style={{ position: 'absolute', inset: -14, borderRadius: '50%', border: '1px solid rgba(37,211,102,0.14)', pointerEvents: 'none' }} />
 
-          {/* Broken interface mockup */}
-          <div
-            style={{
-              marginTop: 28,
-              display: 'inline-flex', alignItems: 'center', gap: 12,
-              padding: '10px 20px',
-              border: '1px solid rgba(255,80,80,0.2)',
-              background: 'rgba(255,80,80,0.04)',
-            }}
-          >
-            <div style={{ display: 'flex', gap: 5 }}>
-              {[1, 0.5, 0.2].map((o, i) => (
-                <div key={i} style={{ width: 28, height: 3, background: `rgba(255,80,80,${o})` }} />
+            {/* Main glass orb */}
+            <div style={{
+              width: 'clamp(140px, 20vw, 220px)',
+              height: 'clamp(140px, 20vw, 220px)',
+              borderRadius: '50%',
+              background: 'radial-gradient(circle at 35% 32%, rgba(37,211,102,0.32) 0%, rgba(10,30,12,0.9) 55%, rgba(4,14,6,0.98) 100%)',
+              border: '1.5px solid rgba(37,211,102,0.35)',
+              boxShadow: '0 0 60px rgba(37,211,102,0.18), 0 0 120px rgba(37,211,102,0.07), inset 0 2px 0 rgba(255,255,255,0.18), inset 0 -4px 20px rgba(0,0,0,0.5)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              position: 'relative', overflow: 'hidden',
+            }}>
+              {/* Glass specular highlight */}
+              <div style={{ position: 'absolute', top: '8%', left: '14%', width: '36%', height: '24%', borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(255,255,255,0.22) 0%, transparent 100%)', transform: 'rotate(-20deg)', pointerEvents: 'none' }} />
+              {/* WA phone icon */}
+              <svg width="46%" height="46%" viewBox="0 0 24 24" fill="rgba(37,211,102,0.95)">
+                <path d={WA_PATH} />
+              </svg>
+            </div>
+          </div>
+
+          {/* Story text */}
+          <div style={{ textAlign: 'center', maxWidth: 480 }}>
+            <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 600, fontSize: 'clamp(18px, 2.5vw, 28px)', letterSpacing: '-0.02em', color: 'rgba(248,248,248,0.65)', lineHeight: 1.3, marginBottom: 12 }}>
+              Just another day.
+            </div>
+            <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 'clamp(20px, 3vw, 36px)', letterSpacing: '-0.03em', color: 'rgba(255,80,80,0.75)', lineHeight: 1.2 }}>
+              Until WhatsApp decided to go down.
+            </div>
+          </div>
+
+          {/* Error status strip */}
+          <div style={{
+            display: 'inline-flex', alignItems: 'center', gap: 10,
+            padding: '8px 18px',
+            border: '1px solid rgba(255,80,80,0.18)',
+            background: 'rgba(255,80,80,0.04)',
+          }}>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {[1, 0.4, 0.15].map((o, i) => (
+                <div key={i} style={{ width: 22, height: 2, background: `rgba(255,80,80,${o})` }} />
               ))}
             </div>
-            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.14em', color: 'rgba(255,80,80,0.5)' }}>
-              MESSAGES NOT DELIVERED — RETRYING...
+            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 9, letterSpacing: '0.16em', color: 'rgba(255,80,80,0.5)' }}>
+              MESSAGES UNDELIVERED — RETRYING
             </span>
           </div>
-        </div>
 
-        {/* Bottom hint */}
-        <div
-          ref={hintRef}
-          style={{
-            display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10,
-            opacity: 0,
-          }}
-        >
-          <div style={{ width: 20, height: 1, background: 'rgba(248,248,248,0.2)' }} />
-          <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.2em', color: 'rgba(248,248,248,0.25)' }}>
-            HOVER TO BREAK FREE
-          </span>
-          <div style={{ width: 20, height: 1, background: 'rgba(248,248,248,0.2)' }} />
+          {/* Hint */}
+          <div className="wa-hint" style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+            <div style={{ width: 24, height: 1, background: 'rgba(37,211,102,0.2)' }} />
+            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 9, letterSpacing: '0.22em', color: 'rgba(37,211,102,0.4)' }}>HOVER / TAP TO BREAK FREE</span>
+            <div style={{ width: 24, height: 1, background: 'rgba(37,211,102,0.2)' }} />
+          </div>
+
+          {/* The day started differently */}
+          <div style={{ fontFamily: 'Inter, sans-serif', fontSize: 13, color: 'rgba(248,248,248,0.2)', letterSpacing: '0.02em', marginTop: -8 }}>
+            The day started differently.
+          </div>
         </div>
       </div>
 
-      {/* ── LAYER 3: Glass shards (clip-path copies of WA bg) ── */}
+      {/* ══ LAYER C: 18 glass shards (fly apart on shatter) ══ */}
       <div ref={shardsRef} style={{ position: 'absolute', inset: 0, zIndex: 18, pointerEvents: 'none' }}>
         {SHARDS.map((s, i) => (
           <div
@@ -371,40 +451,54 @@ function HeroSection() {
             style={{
               position: 'absolute', inset: 0,
               clipPath: s.clip,
-              background: 'linear-gradient(145deg, #071009 0%, #060a07 60%, rgba(0,212,255,0.04) 100%)',
-              borderRight: '1px solid rgba(0,212,255,0.08)',
+              background: `linear-gradient(
+                ${135 + i * 12}deg,
+                rgba(255,255,255,0.28) 0%,
+                rgba(37,211,102,0.14) 25%,
+                rgba(10,22,12,0.92) 55%,
+                rgba(37,211,102,0.08) 100%
+              )`,
+              borderRight: '0.5px solid rgba(255,255,255,0.35)',
+              backdropFilter: 'blur(1px)',
             }}
           />
         ))}
       </div>
 
-      {/* ── LAYER 4: Crack SVG (drawn on trigger) ── */}
+      {/* ══ LAYER D: Crack SVG lines ══ */}
       <svg
         ref={crackSvgRef}
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
-        style={{
-          position: 'absolute', inset: 0, width: '100%', height: '100%',
-          pointerEvents: 'none', zIndex: 22, opacity: 0.9,
-        }}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 22, opacity: 0 }}
       >
         {CRACKS.map((d, i) => (
           <path
             key={i}
             d={d}
-            stroke="rgba(0,212,255,0.9)"
-            strokeWidth="0.22"
+            stroke="rgba(0,212,255,0.95)"
+            strokeWidth="0.2"
             fill="none"
             strokeLinecap="round"
-            style={{ filter: 'drop-shadow(0 0 1.5px rgba(0,212,255,1))' }}
+            style={{ filter: 'drop-shadow(0 0 2px rgba(0,212,255,1))' }}
           />
         ))}
       </svg>
 
+      {/* ══ LAYER E: Impact flash ══ */}
+      <div
+        ref={flashRef}
+        style={{ position: 'absolute', inset: 0, zIndex: 25, background: 'white', opacity: 0, pointerEvents: 'none' }}
+      />
+
       <style>{`
         @keyframes heroPulse {
           0%, 100% { opacity: 1; }
-          50%       { opacity: 0.25; }
+          50%       { opacity: 0.2; }
+        }
+        @keyframes waFloat {
+          from { transform: translateY(0px); }
+          to   { transform: translateY(-10px); }
         }
       `}</style>
     </section>
