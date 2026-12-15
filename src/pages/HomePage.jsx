@@ -1,707 +1,483 @@
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 import ScrollTrigger from 'gsap/ScrollTrigger'
-import { lazy, Suspense, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import ArchiveCard from '../components/ArchiveCard.jsx'
 import Footer from '../components/Footer.jsx'
 import { CATEGORIES, days } from '../data/days.js'
 
 gsap.registerPlugin(ScrollTrigger)
 
-const HomeScene = lazy(() => import('../scenes/HomeScene.jsx'))
+const LINKEDIN_URL = 'https://www.linkedin.com/in/raj-nandani-819898200/'
+const BOOK_PAGES = days.slice(0, 6)
+const softGrad = { background: 'linear-gradient(90deg, #7AE7FF 0%, #00D4FF 40%, #a78bfa 100%)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }
+const titleCase = (s) => s.toLowerCase().replace(/(^|[\s.])\S/g, (c) => c.toUpperCase())
+
+/* Living connection network — nodes link to each other and to your cursor */
+function useConnectionNetwork(canvasRef, mouseRef) {
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const ctx = canvas.getContext('2d')
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let W = 0, H = 0, nodes = [], raf = 0, visible = true
+
+    const resize = () => {
+      const r = canvas.getBoundingClientRect()
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      W = r.width; H = r.height
+      canvas.width = W * dpr; canvas.height = H * dpr
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      const count = Math.round(Math.min(90, (W * H) / 15000))
+      nodes = Array.from({ length: count }, () => ({
+        x: Math.random() * W, y: Math.random() * H,
+        vx: (Math.random() - 0.5) * 0.3, vy: (Math.random() - 0.5) * 0.3,
+        r: Math.random() * 1.4 + 0.6,
+      }))
+    }
+
+    const draw = () => {
+      ctx.clearRect(0, 0, W, H)
+      const m = mouseRef.current
+      for (const n of nodes) {
+        if (!still) {
+          n.x += n.vx; n.y += n.vy
+          if (n.x < 0 || n.x > W) n.vx *= -1
+          if (n.y < 0 || n.y > H) n.vy *= -1
+        }
+        if (m.active) {
+          const dx = n.x - m.x, dy = n.y - m.y, d = Math.hypot(dx, dy)
+          if (d < 120 && d > 0.1) { n.x += (dx / d) * (120 - d) * 0.02; n.y += (dy / d) * (120 - d) * 0.02 }
+        }
+      }
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const a = nodes[i], b = nodes[j]
+          const d = Math.hypot(a.x - b.x, a.y - b.y)
+          if (d < 130) {
+            ctx.strokeStyle = `rgba(122,231,255,${(1 - d / 130) * 0.16})`
+            ctx.lineWidth = 1
+            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke()
+          }
+        }
+      }
+      for (const n of nodes) {
+        let glow = 0
+        if (m.active) {
+          const d = Math.hypot(n.x - m.x, n.y - m.y)
+          if (d < 220) {
+            glow = 1 - d / 220
+            const g = ctx.createLinearGradient(m.x, m.y, n.x, n.y)
+            g.addColorStop(0, `rgba(167,139,250,${glow * 0.7})`)
+            g.addColorStop(1, `rgba(122,231,255,${glow * 0.5})`)
+            ctx.strokeStyle = g
+            ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(n.x, n.y); ctx.stroke()
+          }
+        }
+        ctx.fillStyle = `rgba(${glow > 0 ? '190,240,255' : '200,220,255'},${0.35 + glow * 0.65})`
+        ctx.beginPath(); ctx.arc(n.x, n.y, n.r + glow * 1.6, 0, Math.PI * 2); ctx.fill()
+      }
+      if (m.active) {
+        ctx.fillStyle = 'rgba(122,231,255,0.9)'
+        ctx.beginPath(); ctx.arc(m.x, m.y, 3, 0, Math.PI * 2); ctx.fill()
+      }
+    }
+
+    const loop = () => { draw(); if (visible && !still) raf = requestAnimationFrame(loop) }
+    resize()
+    loop()
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting
+      cancelAnimationFrame(raf)
+      if (visible) loop()
+    })
+    io.observe(canvas)
+    window.addEventListener('resize', resize)
+    mouseRef.current.redraw = () => { if (still) draw() }
+    return () => { cancelAnimationFrame(raf); io.disconnect(); window.removeEventListener('resize', resize) }
+  }, [canvasRef, mouseRef])
+}
+
+/* One page of the post book — styled like a LinkedIn post */
+function PostPage({ d, i }) {
+  const live = d.status === 'live'
+  const date = titleCase(d.date.split(' ').slice(0, 2).join(' '))
+  const inner = (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, background: 'linear-gradient(135deg, #7AE7FF, #a78bfa)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 12, color: '#06101c' }}>RN</div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontFamily: 'Inter, sans-serif', fontWeight: 600, fontSize: 13, color: '#f8f8f8' }}>Raj Nandani</div>
+          <div style={{ fontFamily: 'Inter, sans-serif', fontSize: 10, color: 'rgba(248,248,248,0.45)' }}>Day {d.day} · {date} · {live ? 'Public' : 'Scheduled'}</div>
+        </div>
+        <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 9, fontWeight: 700, letterSpacing: '0.12em', padding: '4px 9px', borderRadius: 999, color: live ? '#06101c' : 'rgba(248,248,248,0.55)', background: live ? 'linear-gradient(135deg, #7AE7FF, #a78bfa)' : 'rgba(255,255,255,0.06)' }}>
+          {live ? 'LIVE' : 'SOON'}
+        </span>
+      </div>
+
+      <div>
+        <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 'clamp(15px,1.3vw,18px)', lineHeight: 1.2, color: '#f8f8f8', letterSpacing: '-0.01em' }}>{d.shortTitle || d.title}</div>
+        <div style={{ fontFamily: 'Inter, sans-serif', fontSize: 12, lineHeight: 1.5, color: 'rgba(248,248,248,0.55)', marginTop: 6, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{d.description}</div>
+      </div>
+
+      <div style={{ flex: 1, minHeight: 0, borderRadius: 16, overflow: 'hidden', position: 'relative', background: live ? '#071226' : 'radial-gradient(circle at 30% 30%, rgba(122,231,255,0.18), transparent 60%), radial-gradient(circle at 75% 75%, rgba(167,139,250,0.2), transparent 60%), #0b1322' }}>
+        {live && d.gif ? (
+          <img src={d.gif} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+        ) : (
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 64, lineHeight: 1, color: 'transparent', WebkitTextStroke: '1px rgba(248,248,248,0.25)' }}>{d.day}</span>
+            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 9, letterSpacing: '0.2em', color: 'rgba(248,248,248,0.4)' }}>PUBLISHING {d.date.split(' ').slice(0, 2).join(' ')}</span>
+          </div>
+        )}
+        {i === 0 && <div className="pb-sheen" />}
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex' }}>
+            {['#378fe9', '#44b37f', '#e06b4c'].map((c, k) => <span key={c} style={{ width: 14, height: 14, borderRadius: '50%', background: c, border: '2px solid #0d1628', marginLeft: k ? -4 : 0, opacity: live ? 1 : 0.35 }} />)}
+          </div>
+          <span style={{ fontFamily: 'Inter, sans-serif', fontSize: 11, color: 'rgba(248,248,248,0.45)' }}>{live ? 'Be the first to react' : 'Coming soon'}</span>
+        </div>
+        {live && <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', color: '#7AE7FF' }}>OPEN →</span>}
+      </div>
+    </>
+  )
+
+  const style = {
+    position: 'absolute', inset: 0, transformOrigin: 'left center', borderRadius: 24, padding: 18,
+    display: 'flex', flexDirection: 'column', gap: 14, textDecoration: 'none',
+    background: live ? 'linear-gradient(160deg, #18294a 0%, #0d1830 55%, #0a1224 100%)' : `linear-gradient(160deg, hsl(220 35% ${16 - i}%), hsl(222 40% ${10 - i * 0.5}%))`,
+    border: `1px solid rgba(255,255,255,${live ? 0.16 : 0.08})`,
+    boxShadow: live ? '0 40px 80px rgba(0,0,0,0.5), 0 0 60px rgba(122,231,255,0.12), inset 0 1px 0 rgba(255,255,255,0.18)' : '0 20px 50px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)',
+    backfaceVisibility: 'hidden',
+  }
+
+  return live
+    ? <Link to={`/day/${d.slug}`} className="pb-page pb-live" style={style} aria-label={`Open Day ${d.day}`}>{inner}</Link>
+    : <div className="pb-page" style={style} aria-hidden="true">{inner}</div>
+}
 
 function HeroSection() {
-  const containerRef = useRef()
+  const sectionRef = useRef()
+  const canvasRef  = useRef()
+  const bookRef    = useRef()
+  const mouseRef   = useRef({ x: 0, y: 0, active: false })
+  const ctrl       = useRef(null)
 
-  useGSAP(
-    () => {
-      const lines = containerRef.current.querySelectorAll('.hero-line')
-      const sub = containerRef.current.querySelector('.hero-sub')
-      const counter = containerRef.current.querySelector('.hero-counter')
-      const scroll = containerRef.current.querySelector('.hero-scroll')
+  useConnectionNetwork(canvasRef, mouseRef)
 
-      gsap.set([lines, sub, counter, scroll], { opacity: 0 })
-      gsap.set(lines, { y: 60 })
-      gsap.set(sub, { y: 20 })
-      gsap.set(counter, { y: 10 })
+  useGSAP(() => {
+    const root = sectionRef.current
+    const pages = gsap.utils.toArray(root.querySelectorAll('.pb-page'))
+    const chips = gsap.utils.toArray(root.querySelectorAll('.pb-chip'))
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-      const tl = gsap.timeline({ delay: 0.3 })
-      tl.to(counter, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' })
-        .to(lines, { opacity: 1, y: 0, duration: 1.1, ease: 'power4.out', stagger: 0.12 }, '-=0.3')
-        .to(sub, { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' }, '-=0.6')
-        .to(scroll, { opacity: 1, duration: 0.6 }, '-=0.4')
-    },
-    { scope: containerRef },
-  )
+    pages.forEach((p, i) => gsap.set(p, { x: i * 10, z: -i * 18, zIndex: pages.length - i }))
+    gsap.set(bookRef.current, { rotationY: -24, rotationX: 8 })
+
+    const spread = { v: still ? 7 : 0 }
+    const applySpread = () => pages.forEach((p, i) => gsap.set(p, { rotationY: i * spread.v }))
+    applySpread()
+    if (still) return
+
+    const tl = gsap.timeline({ delay: 0.2 })
+    tl.from(root.querySelectorAll('.hh-el'), { y: 50, opacity: 0, filter: 'blur(10px)', stagger: 0.09, duration: 1.2, ease: 'expo.out', clearProps: 'filter' })
+      .from(bookRef.current, { rotationY: -75, x: 160, opacity: 0, duration: 1.7, ease: 'expo.out' }, 0.25)
+      .to(spread, { v: 7, duration: 1.6, ease: 'expo.out', onUpdate: applySpread }, 0.7)
+      .from(chips, { scale: 0.4, opacity: 0, stagger: 0.18, duration: 0.8, ease: 'back.out(2.2)' }, 1.2)
+
+    const rotY = gsap.quickTo(bookRef.current, 'rotationY', { duration: 1, ease: 'power3' })
+    const rotX = gsap.quickTo(bookRef.current, 'rotationX', { duration: 1, ease: 'power3' })
+    const chipTo = chips.map((c, i) => ({
+      x: gsap.quickTo(c, 'x', { duration: 1.2, ease: 'power3' }),
+      y: gsap.quickTo(c, 'y', { duration: 1.2, ease: 'power3' }),
+      depth: (i + 1) * 14,
+    }))
+    let ready = false
+    tl.call(() => { ready = true })
+
+    ctrl.current = (nx, ny, overBook) => {
+      if (!ready) return
+      rotY(-24 + (nx - 0.5) * 22)
+      rotX(8 - (ny - 0.5) * 12)
+      gsap.to(spread, { v: overBook ? 17 : 4 + nx * 10, duration: 0.9, ease: 'power3.out', overwrite: true, onUpdate: applySpread })
+      chipTo.forEach((c) => { c.x(-(nx - 0.5) * c.depth * 2); c.y(-(ny - 0.5) * c.depth) })
+    }
+  }, { scope: sectionRef })
+
+  const onPointerMove = (e) => {
+    const r = sectionRef.current.getBoundingClientRect()
+    const x = e.clientX - r.left
+    const y = e.clientY - r.top
+    Object.assign(mouseRef.current, { x, y, active: true })
+    mouseRef.current.redraw?.()
+    const b = bookRef.current.getBoundingClientRect()
+    const overBook = e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom
+    sectionRef.current.style.setProperty('--gx', `${((e.clientX - b.left) / b.width) * 100}%`)
+    sectionRef.current.style.setProperty('--gy', `${((e.clientY - b.top) / b.height) * 100}%`)
+    ctrl.current?.(x / r.width, y / r.height, overBook)
+  }
+
+  const onPointerLeave = () => {
+    mouseRef.current.active = false
+    mouseRef.current.redraw?.()
+    ctrl.current?.(0.5, 0.5, false)
+  }
 
   return (
     <section
-      ref={containerRef}
-      style={{
-        height: '100svh',
-        position: 'relative',
-        overflow: 'hidden',
-        display: 'flex',
-        flexDirection: 'column',
-        background: '#060606',
-      }}
+      ref={sectionRef}
+      onPointerMove={onPointerMove}
+      onPointerLeave={onPointerLeave}
+      style={{ minHeight: '100svh', position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column', background: '#05070b' }}
     >
-      {/* 3D Background */}
-      <div style={{ position: 'absolute', inset: 0, opacity: 0.65 }}>
-        <Suspense fallback={null}>
-          <HomeScene />
-        </Suspense>
-      </div>
+      {/* Soft light + connection network */}
+      <div style={{ position: 'absolute', left: '-10%', top: '-20%', width: '50vw', height: '50vw', borderRadius: '50%', background: '#0a66c2', filter: 'blur(110px)', opacity: 0.35, animation: 'hhDrift 18s ease-in-out infinite alternate', pointerEvents: 'none' }} />
+      <div style={{ position: 'absolute', right: '-8%', bottom: '-25%', width: '45vw', height: '45vw', borderRadius: '50%', background: '#7c5cff', filter: 'blur(120px)', opacity: 0.28, animation: 'hhDrift 22s ease-in-out infinite alternate-reverse', pointerEvents: 'none' }} />
+      <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+      <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 70% 70% at 50% 50%, transparent 40%, rgba(5,7,11,0.75) 100%)', pointerEvents: 'none' }} />
 
-      {/* Gradient overlay */}
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background:
-            'radial-gradient(ellipse 55% 65% at 65% 45%, transparent 0%, rgba(6,6,6,0.5) 65%), linear-gradient(to bottom, rgba(6,6,6,0.2) 0%, transparent 20%, transparent 48%, rgba(6,6,6,0.98) 100%)',
-          pointerEvents: 'none',
-        }}
-      />
+      <div className="hh-grid" style={{
+        position: 'relative', zIndex: 2, flex: 1, width: '100%', maxWidth: 1400, margin: '0 auto',
+        display: 'grid', gridTemplateColumns: '1.05fr 1fr', alignItems: 'center', gap: 'clamp(24px,4vw,64px)',
+        padding: '110px clamp(24px,5vw,72px) 56px',
+      }}>
+        {/* Copy */}
+        <div>
+          <div className="hh-el" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 28 }}>
+            <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer" className="hh-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 14px', borderRadius: 999, border: '1px solid rgba(122,231,255,0.3)', background: 'rgba(122,231,255,0.08)', color: '#7AE7FF', textDecoration: 'none', fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.16em' }}>
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#7AE7FF', boxShadow: '0 0 10px #7AE7FF', animation: 'hhPulse 2s ease-in-out infinite' }} />
+              POSTING DAILY ON LINKEDIN ↗
+            </a>
+            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.2em', color: 'rgba(248,248,248,0.35)' }}>THE POST BOOK · VOL. 01</span>
+          </div>
 
-      {/* Aqua ambient glow */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 0,
-          left: 0,
-          width: '55%',
-          height: '45%',
-          background: 'radial-gradient(ellipse, rgba(0,212,255,0.07) 0%, transparent 70%)',
-          pointerEvents: 'none',
-        }}
-      />
+          <h1 style={{ margin: 0, fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 'clamp(46px,6.6vw,104px)', lineHeight: 0.94, letterSpacing: '-0.04em' }}>
+            <div className="hh-el" style={{ color: '#f8f8f8' }}>90 POSTS.</div>
+            <div className="hh-el" style={{ color: 'rgba(248,248,248,0.42)' }}>90 Design.</div>
+            <div className="hh-el" style={{ ...softGrad, paddingBottom: 6 }}>ONE JOURNEY.</div>
+          </h1>
 
-      {/* Content */}
-      <div
-        className="container-wide"
-        style={{
-          position: 'relative',
-          zIndex: 10,
-          width: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          flex: 1,
-          paddingTop: 100,
-          paddingBottom: 48,
-        }}
-      >
-        {/* Top bar: LinkedIn badge + counter */}
-        <div
-          className="hero-counter"
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 'auto',
-          }}
-        >
-          <a
-            href="https://www.linkedin.com/in/raj-nandani-819898200/"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '7px 16px',
-              borderRadius: 100,
-              border: '1px solid rgba(0,212,255,0.3)',
-              background: 'rgba(0,212,255,0.08)',
-              color: '#00D4FF',
-              textDecoration: 'none',
-              fontFamily: 'Space Grotesk, sans-serif',
-              fontSize: 11,
-              letterSpacing: '0.1em',
-              backdropFilter: 'blur(12px)',
-              transition: 'background 0.2s, border-color 0.2s',
-            }}
-          >
-            <span
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                background: '#00D4FF',
-                boxShadow: '0 0 8px #00D4FF',
-                animation: 'aquaPulse 2s ease-in-out infinite',
-                display: 'inline-block',
-                flexShrink: 0,
-              }}
-            />
-            ACTIVE ON LINKEDIN ↗
-          </a>
-          <span
-            style={{
-              fontFamily: 'Space Grotesk, sans-serif',
-              fontSize: 11,
-              letterSpacing: '0.16em',
-              color: 'rgba(248,248,248,0.25)',
-            }}
-          >
-            001 / 090
-          </span>
-        </div>
+          <p className="hh-el" style={{ fontFamily: 'Inter, sans-serif', fontSize: 'clamp(15px,1.3vw,17px)', lineHeight: 1.7, color: 'rgba(248,248,248,0.55)', maxWidth: 470, margin: '26px 0 32px' }}>
+            Every day I post on LinkedIn, and every post is a live website you can open, scroll and feel. Move your cursor to connect, and flip through the book.
+          </p>
 
-        {/* Main heading */}
-        <div style={{ marginBottom: 24 }}>
-          {[
-            { text: '90 DAYS.', aqua: false },
-            { text: '90 DIFFERENT', muted: true },
-            { text: 'PERSPECTIVES.', aqua: true },
-          ].map(({ text, aqua, muted }, i) => (
-            <div
-              key={i}
-              className="hero-line"
-              style={{
-                fontFamily: 'Space Grotesk, sans-serif',
-                fontWeight: 700,
-                fontSize: 'clamp(52px, 10vw, 144px)',
-                lineHeight: 0.95,
-                letterSpacing: '-0.03em',
-                color: aqua ? '#00D4FF' : muted ? 'rgba(248,248,248,0.55)' : '#f8f8f8',
-                textShadow: aqua ? '0 0 60px rgba(0,212,255,0.3)' : 'none',
-              }}
-            >
-              {text}
+          <div className="hh-el" style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <Link to={`/day/${days[0].slug}`} className="hh-cta" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '15px 28px', borderRadius: 999, textDecoration: 'none', fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', color: '#06101c', background: 'linear-gradient(135deg, #7AE7FF, #a78bfa)', boxShadow: '0 12px 40px rgba(122,231,255,0.35)' }}>
+              OPEN TODAY'S PAGE <span>→</span>
+            </Link>
+            <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer" className="hh-ghost" style={{ display: 'inline-flex', alignItems: 'center', padding: '15px 26px', borderRadius: 999, textDecoration: 'none', fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, letterSpacing: '0.14em', color: '#f8f8f8', border: '1px solid rgba(255,255,255,0.18)', background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(10px)' }}>
+              CONNECT ON LINKEDIN ↗
+            </a>
+          </div>
+
+          <div className="hh-el" style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 36 }}>
+            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.16em', color: 'rgba(248,248,248,0.4)' }}>PAGES WRITTEN</span>
+            <div style={{ width: 160, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+              <div style={{ width: `${(1 / 90) * 100}%`, minWidth: 6, height: '100%', borderRadius: 2, background: 'linear-gradient(90deg, #7AE7FF, #a78bfa)', boxShadow: '0 0 10px #7AE7FF' }} />
             </div>
-          ))}
+            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.16em', color: '#7AE7FF' }}>01 / 90</span>
+          </div>
         </div>
 
-        {/* Progress bar */}
-        <div
-          className="hero-sub"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 14,
-            marginBottom: 20,
-          }}
-        >
-          <span
-            style={{
-              fontFamily: 'Space Grotesk, sans-serif',
-              fontSize: 10,
-              letterSpacing: '0.14em',
-              color: 'rgba(248,248,248,0.25)',
-            }}
-          >
-            PROGRESS
-          </span>
-          <div
-            style={{
-              flex: 1,
-              maxWidth: 220,
-              height: 1,
-              background: 'rgba(255,255,255,0.08)',
-              position: 'relative',
-            }}
-          >
-            <div
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: 0,
-                height: '100%',
-                width: '1.1%',
-                background: 'linear-gradient(to right, #00D4FF, #00FFEE)',
-                boxShadow: '0 0 10px #00D4FF',
-              }}
-            />
+        {/* 3D post book */}
+        <div className="hh-stage" style={{ position: 'relative', height: 'clamp(420px,52vw,560px)', perspective: 1600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div ref={bookRef} style={{ position: 'relative', width: 'clamp(270px,25vw,350px)', aspectRatio: '0.78', transformStyle: 'preserve-3d' }}>
+            <div style={{ position: 'absolute', left: -6, top: 10, bottom: 10, width: 10, borderRadius: 6, background: 'linear-gradient(180deg, #7AE7FF, #a78bfa)', boxShadow: '0 0 24px rgba(122,231,255,0.6)', transform: 'translateZ(-40px)' }} />
+            {BOOK_PAGES.map((d, i) => <PostPage key={d.id} d={d} i={i} />)}
           </div>
-          <span
-            style={{
-              fontFamily: 'Space Grotesk, sans-serif',
-              fontSize: 10,
-              letterSpacing: '0.14em',
-              color: '#00D4FF',
-            }}
-          >
-            01 / 90
-          </span>
-        </div>
 
-        {/* Bottom row */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-end',
-            gap: 24,
-          }}
-        >
-          <div>
-            <p
-              style={{
-                fontFamily: 'Inter, sans-serif',
-                fontSize: 'clamp(14px, 1.5vw, 17px)',
-                lineHeight: 1.6,
-                color: 'rgba(248,248,248,0.45)',
-                maxWidth: 400,
-                margin: '0 0 8px',
-              }}
-            >
-              One idea every day. Transformed into a digital experience.
-            </p>
-            <p
-              style={{
-                fontFamily: 'Space Grotesk, sans-serif',
-                fontSize: 11,
-                letterSpacing: '0.12em',
-                color: 'rgba(248,248,248,0.2)',
-                margin: 0,
-              }}
-            >
-              CREATIVITY · TECHNOLOGY · BUSINESS · HUMAN THINKING
-            </p>
+          <div className="pb-chip-wrap" style={{ position: 'absolute', top: '8%', right: '2%', zIndex: 5 }}>
+            <div className="pb-chip" style={chipStyle}>
+              <span style={{ ...chipIcon, background: '#7AE7FF' }}>+</span> New connection
+            </div>
           </div>
-          <div
-            className="hero-scroll"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 8,
-              color: 'rgba(248,248,248,0.25)',
-              fontFamily: 'Space Grotesk, sans-serif',
-              fontSize: 10,
-              letterSpacing: '0.16em',
-              paddingBottom: 4,
-            }}
-          >
-            <div
-              style={{
-                width: 1,
-                height: 40,
-                background: 'linear-gradient(to bottom, #00D4FF, rgba(255,255,255,0.1))',
-                animation: 'scrollPulse 2s ease-in-out infinite',
-              }}
-            />
-            <span>SCROLL</span>
+          <div className="pb-chip-wrap" style={{ position: 'absolute', bottom: '12%', left: '0%', zIndex: 5 }}>
+            <div className="pb-chip" style={chipStyle}>
+              <span style={{ ...chipIcon, background: '#a78bfa' }}>✦</span> Day 01 is live
+            </div>
+          </div>
+          <div className="pb-chip-wrap" style={{ position: 'absolute', bottom: '3%', right: '8%', zIndex: 5 }}>
+            <div className="pb-chip" style={{ ...chipStyle, background: 'rgba(10,102,194,0.3)', borderColor: 'rgba(122,231,255,0.35)' }}>
+              <span style={{ ...chipIcon, background: '#0a66c2', color: '#fff' }}>in</span> 89 pages to go
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Marquee ticker */}
-      <div
-        style={{
-          position: 'relative',
-          zIndex: 10,
-          overflow: 'hidden',
-          borderTop: '1px solid rgba(255,255,255,0.06)',
-          background: 'rgba(0,0,0,0.6)',
-          backdropFilter: 'blur(8px)',
-          height: 36,
-          display: 'flex',
-          alignItems: 'center',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            whiteSpace: 'nowrap',
-            animation: 'ticker 24s linear infinite',
-          }}
-        >
-          {[...Array(2)].map((_, i) => (
-            <span
-              key={i}
-              style={{
-                fontFamily: 'Space Grotesk, sans-serif',
-                fontSize: 10,
-                letterSpacing: '0.16em',
-                color: 'rgba(248,248,248,0.2)',
-              }}
-            >
-              RAJ NANDANI® &nbsp;&nbsp;—&nbsp;&nbsp; 90 DAYS OF DIGITAL CREATIVITY
-              &nbsp;&nbsp;—&nbsp;&nbsp; CONNECT: linkedin.com/in/raj-nandani-819898200
-              &nbsp;&nbsp;—&nbsp;&nbsp; DAY 01: THE DAY I STARTED &nbsp;&nbsp;—&nbsp;&nbsp;
-              ONE IDEA EVERY DAY &nbsp;&nbsp;—&nbsp;&nbsp; TRANSFORMED INTO A DIGITAL
-              EXPERIENCE &nbsp;&nbsp;—&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+      {/* Ticker */}
+      <div style={{ position: 'relative', zIndex: 2, overflow: 'hidden', borderTop: '1px solid rgba(255,255,255,0.06)', background: 'rgba(5,7,11,0.6)', backdropFilter: 'blur(10px)', height: 38, display: 'flex', alignItems: 'center' }}>
+        <div style={{ display: 'flex', whiteSpace: 'nowrap', animation: 'ticker 30s linear infinite' }}>
+          {[0, 1].map((k) => (
+            <span key={k} style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.18em', color: 'rgba(248,248,248,0.3)' }}>
+              RAJ NANDANI® &nbsp;✦&nbsp; THE POST BOOK &nbsp;✦&nbsp; 90 DAYS OF DIGITAL CREATIVITY &nbsp;✦&nbsp; DAY 01: SOFT DESIGN, THE NEW ERA &nbsp;✦&nbsp; TOLD THROUGH WEBSITES, NOT SLIDES &nbsp;✦&nbsp; CONNECT ON LINKEDIN &nbsp;✦&nbsp;&nbsp;
             </span>
           ))}
         </div>
       </div>
 
       <style>{`
-        @keyframes scrollPulse {
-          0%, 100% { opacity: 0.3; transform: scaleY(0.7); transform-origin: top; }
-          50% { opacity: 1; transform: scaleY(1); }
-        }
-        @keyframes aquaPulse {
-          0%, 100% { opacity: 0.5; box-shadow: 0 0 4px #00D4FF; }
-          50% { opacity: 1; box-shadow: 0 0 12px #00D4FF; }
-        }
-        @keyframes ticker {
-          from { transform: translateX(0); }
-          to { transform: translateX(-50%); }
+        @keyframes ticker { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+        @keyframes hhPulse { 0%,100% { opacity: .45 } 50% { opacity: 1 } }
+        @keyframes hhDrift { from { transform: translate(0,0) scale(1) } to { transform: translate(5vw,4vw) scale(1.15) } }
+        .pb-sheen { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+          background: radial-gradient(260px circle at var(--gx, 30%) var(--gy, 20%), rgba(255,255,255,0.28), transparent 60%); }
+        .pb-live { cursor: pointer; transition: border-color .4s; }
+        .pb-live:hover { border-color: rgba(122,231,255,0.5) !important; }
+        .hh-cta, .hh-ghost, .hh-pill { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s, border-color .3s, background .3s; }
+        .hh-cta:hover { transform: translateY(-2px); box-shadow: 0 18px 50px rgba(122,231,255,0.55) !important; }
+        .hh-ghost:hover { transform: translateY(-2px); border-color: #7AE7FF !important; }
+        .hh-pill:hover { background: rgba(122,231,255,0.16) !important; }
+        @media (max-width: 900px) {
+          .hh-grid { grid-template-columns: 1fr !important; padding-top: 96px !important; }
+          .hh-stage { height: 440px !important; }
+          .pb-chip-wrap { display: none; }
         }
       `}</style>
     </section>
   )
 }
 
+const chipStyle = {
+  display: 'inline-flex', alignItems: 'center', gap: 8, padding: '9px 14px 9px 9px', borderRadius: 999,
+  background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.18)', backdropFilter: 'blur(14px)',
+  boxShadow: '0 16px 40px rgba(0,0,0,0.4)', fontFamily: 'Inter, sans-serif', fontSize: 12, color: '#f8f8f8', whiteSpace: 'nowrap',
+}
+const chipIcon = { width: 20, height: 20, borderRadius: '50%', color: '#06101c', fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }
+
+/* ─────────────────────────────────────────────────
+   SHARED — soft design helpers for the home sections
+───────────────────────────────────────────────── */
+const homeWrap = { maxWidth: 1320, margin: '0 auto', padding: '0 clamp(24px,5vw,72px)', position: 'relative', zIndex: 1 }
+const softGlass = {
+  background: 'linear-gradient(160deg, rgba(255,255,255,0.055), rgba(255,255,255,0.015))',
+  border: '1px solid rgba(255,255,255,0.09)',
+  boxShadow: '0 30px 70px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.08)',
+}
+
+const homeMotion = (fn) => {
+  const mm = gsap.matchMedia()
+  mm.add('(prefers-reduced-motion: no-preference)', fn)
+}
+
+const homeReveal = (root, start = 'top 78%') => gsap.from(root.querySelectorAll('.h-reveal'), {
+  y: 32, opacity: 0, filter: 'blur(8px)', stagger: 0.08, duration: 1.1, ease: 'expo.out', clearProps: 'filter,transform',
+  scrollTrigger: { trigger: root, start },
+})
+
+const spotlight = (e) => {
+  const r = e.currentTarget.getBoundingClientRect()
+  e.currentTarget.style.setProperty('--x', `${e.clientX - r.left}px`)
+  e.currentTarget.style.setProperty('--y', `${e.clientY - r.top}px`)
+}
+
+function SoftLabel({ n, children }) {
+  return (
+    <div className="h-reveal" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '7px 14px 7px 8px', borderRadius: 999, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+      <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'linear-gradient(135deg, #7AE7FF, #a78bfa)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Space Grotesk, sans-serif', fontSize: 9, fontWeight: 700, color: '#06101c' }}>{n}</span>
+      <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, color: 'rgba(248,248,248,0.6)', letterSpacing: '0.2em' }}>{children}</span>
+    </div>
+  )
+}
+
+/* ─────────────────────────────────────────────────
+   01 — THE CHALLENGE · compact glass strip
+───────────────────────────────────────────────── */
 function IntroSection() {
   const ref = useRef()
-  const daysRef = useRef()
-  const ideasRef = useRef()
-  const expRef = useRef()
 
-  useGSAP(
-    () => {
-      gsap.from(ref.current.querySelectorAll('.intro-cell'), {
-        y: 50,
-        opacity: 0,
-        stagger: 0.1,
-        duration: 0.9,
-        ease: 'power3.out',
-        scrollTrigger: { trigger: ref.current, start: 'top 76%' },
+  useGSAP(() => {
+    homeMotion(() => {
+      homeReveal(ref.current)
+      ref.current.querySelectorAll('.ch-num').forEach((el) => {
+        const o = { v: 0 }
+        gsap.to(o, {
+          v: 90, duration: 2, ease: 'expo.out',
+          scrollTrigger: { trigger: el, start: 'top 88%' },
+          onUpdate: () => { el.textContent = String(Math.round(o.v)).padStart(2, '0') },
+        })
       })
+    })
+  }, { scope: ref })
 
-      /* Digit counter 0 → 90 */
-      const counter = { val: 0 }
-      gsap.to(counter, {
-        val: 90,
-        duration: 2,
-        ease: 'power3.out',
-        scrollTrigger: { trigger: ref.current, start: 'top 68%' },
-        onUpdate() {
-          const v = Math.round(counter.val)
-          if (daysRef.current) daysRef.current.textContent = v
-          if (ideasRef.current) ideasRef.current.textContent = v
-          if (expRef.current) expRef.current.textContent = v
-        },
-      })
-    },
-    { scope: ref },
-  )
+  const cells = [
+    ['DAYS', 'One experience, every single day.', softGrad],
+    ['IDEAS', 'Each one different. Each one honest.', { color: '#f8f8f8' }],
+    ['WEBSITES', 'Told through the web, not slides.', { color: 'transparent', WebkitTextStroke: '1.5px rgba(248,248,248,0.5)' }],
+  ]
+  const cats = CATEGORIES.filter((c) => c !== 'ALL')
 
   return (
-    <section
-      ref={ref}
-      style={{
-        background: '#060606',
-        position: 'relative',
-        overflow: 'hidden',
-        padding: 'clamp(44px, 5.5vw, 72px) 0',
-      }}
-    >
-      {/* Subtle grid lines */}
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          pointerEvents: 'none',
-          backgroundImage:
-            'linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px)',
-          backgroundSize: '80px 80px',
-        }}
-      />
-
-      <div className="container-wide" style={{ position: 'relative', zIndex: 1 }}>
-        {/* Section eyebrow */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 32,
-          }}
-        >
-          <span
-            style={{
-              fontFamily: 'Space Grotesk, sans-serif',
-              fontSize: 10,
-              letterSpacing: '0.18em',
-              color: 'rgba(248,248,248,0.2)',
-            }}
-          >
-            01 — THE CHALLENGE
-          </span>
-          <span
-            style={{
-              fontFamily: 'Space Grotesk, sans-serif',
-              fontSize: 10,
-              letterSpacing: '0.14em',
-              color: 'rgba(248,248,248,0.12)',
-            }}
-          >
-            2026 — 2027
-          </span>
+    <section ref={ref} style={{ padding: 'clamp(48px,6vw,80px) 0 clamp(36px,4vw,56px)', background: '#05070b', position: 'relative', overflow: 'hidden' }}>
+      <div style={homeWrap}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16, marginBottom: 22 }}>
+          <SoftLabel n="01">THE CHALLENGE</SoftLabel>
+          <span className="h-reveal" style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.2em', color: 'rgba(248,248,248,0.35)' }}>DEC 2026 — MAR 2027</span>
         </div>
 
-        {/* Bento grid */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))',
-            gap: 2,
-          }}
-        >
-          {/* Cell 1 — 90 DAYS aqua */}
-          <div
-            className="intro-cell"
-            style={{
-              background:
-                'linear-gradient(135deg, rgba(0,212,255,0.12) 0%, rgba(0,212,255,0.04) 60%, transparent 100%)',
-              border: '1px solid rgba(0,212,255,0.15)',
-              padding: 'clamp(24px, 3vw, 40px)',
-              minHeight: 200,
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              position: 'relative',
-              overflow: 'hidden',
-            }}
-          >
-            {/* Scanline sweep */}
-            <div
-              style={{
-                position: 'absolute',
-                inset: 0,
-                pointerEvents: 'none',
-                background: 'linear-gradient(to bottom, transparent 0%, rgba(0,212,255,0.06) 50%, transparent 100%)',
-                backgroundSize: '100% 40px',
-                animation: 'scanPass 4s ease-in-out infinite',
-              }}
-            />
-            <span
-              style={{
-                fontFamily: 'Space Grotesk, sans-serif',
-                fontSize: 10,
-                letterSpacing: '0.18em',
-                color: '#00D4FF',
-                opacity: 0.8,
-              }}
-            >
-              DAYS
-            </span>
-            <div>
-              <div
-                style={{
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  fontWeight: 700,
-                  fontSize: 'clamp(80px, 12vw, 160px)',
-                  lineHeight: 0.85,
-                  letterSpacing: '-0.05em',
-                  color: '#00D4FF',
-                }}
-                ref={daysRef}
-              >
-                90
-              </div>
-              <div
-                style={{
-                  fontFamily: 'Inter, sans-serif',
-                  fontSize: 13,
-                  color: 'rgba(248,248,248,0.35)',
-                  marginTop: 16,
-                  lineHeight: 1.6,
-                }}
-              >
-                One experience published every single day. No breaks.
+        <div className="h-reveal ch-panel" onPointerMove={spotlight} style={{ ...softGlass, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', borderRadius: 28, position: 'relative', overflow: 'hidden' }}>
+          {cells.map(([label, desc, numStyle], i) => (
+            <div key={label} className="ch-cell" style={{ position: 'relative', padding: 'clamp(22px,2.6vw,34px)', borderLeft: i ? '1px solid rgba(255,255,255,0.07)' : 'none', display: 'flex', alignItems: 'center', gap: 'clamp(14px,1.6vw,22px)' }}>
+              <span className="ch-num" style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 'clamp(48px,5.4vw,80px)', lineHeight: 0.9, letterSpacing: '-0.05em', ...numStyle }}>90</span>
+              <div>
+                <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, fontWeight: 700, letterSpacing: '0.2em', color: '#f8f8f8' }}>{label}</div>
+                <div style={{ fontFamily: 'Inter, sans-serif', fontSize: 13, lineHeight: 1.5, color: 'rgba(248,248,248,0.5)', marginTop: 6, maxWidth: 190 }}>{desc}</div>
               </div>
             </div>
-            <div
-              style={{
-                position: 'absolute',
-                top: -40,
-                right: -40,
-                width: 160,
-                height: 160,
-                borderRadius: '50%',
-                background: 'radial-gradient(circle, rgba(0,212,255,0.14) 0%, transparent 70%)',
-                pointerEvents: 'none',
-              }}
-            />
-          </div>
-
-          {/* Cell 2 — 90 IDEAS outline */}
-          <div
-            className="intro-cell"
-            style={{
-              background: '#0a0a0a',
-              border: '1px solid rgba(255,255,255,0.06)',
-              padding: 'clamp(24px, 3vw, 40px)',
-              minHeight: 200,
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-            }}
-          >
-            <span
-              style={{
-                fontFamily: 'Space Grotesk, sans-serif',
-                fontSize: 10,
-                letterSpacing: '0.18em',
-                color: 'rgba(248,248,248,0.25)',
-              }}
-            >
-              IDEAS
-            </span>
-            <div>
-              <div
-                style={{
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  fontWeight: 700,
-                  fontSize: 'clamp(80px, 12vw, 160px)',
-                  lineHeight: 0.85,
-                  letterSpacing: '-0.05em',
-                  color: 'transparent',
-                  WebkitTextStroke: '1px rgba(248,248,248,0.35)',
-                }}
-                ref={ideasRef}
-              >
-                90
-              </div>
-              <div
-                style={{
-                  fontFamily: 'Inter, sans-serif',
-                  fontSize: 13,
-                  color: 'rgba(248,248,248,0.3)',
-                  marginTop: 16,
-                  lineHeight: 1.6,
-                }}
-              >
-                Each one different. Each one honest. Each one worth making.
-              </div>
-            </div>
-          </div>
-
-          {/* Cell 3 — 90 EXPERIENCES ghost */}
-          <div
-            className="intro-cell dot-grid"
-            style={{
-              background: '#080808',
-              border: '1px solid rgba(255,255,255,0.05)',
-              padding: 'clamp(24px, 3vw, 40px)',
-              minHeight: 200,
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-            }}
-          >
-            <span
-              style={{
-                fontFamily: 'Space Grotesk, sans-serif',
-                fontSize: 10,
-                letterSpacing: '0.18em',
-                color: 'rgba(248,248,248,0.2)',
-              }}
-            >
-              DIGITAL
-            </span>
-            <div>
-              <div
-                style={{
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  fontWeight: 700,
-                  fontSize: 'clamp(80px, 12vw, 160px)',
-                  lineHeight: 0.85,
-                  letterSpacing: '-0.05em',
-                  color: 'rgba(248,248,248,0.06)',
-                }}
-                ref={expRef}
-              >
-                90
-              </div>
-              <div
-                style={{
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  fontSize: 10,
-                  letterSpacing: '0.14em',
-                  color: 'rgba(248,248,248,0.2)',
-                  marginTop: 16,
-                }}
-              >
-                EXPERIENCES
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Category tag strip */}
-        <div
-          className="intro-cell"
-          style={{
-            borderTop: '1px solid rgba(255,255,255,0.05)',
-            marginTop: 2,
-            padding: '20px 0',
-            display: 'flex',
-            gap: 'clamp(12px, 2.5vw, 36px)',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-          }}
-        >
-          {[
-            'CREATIVITY',
-            'TECHNOLOGY',
-            'DESIGN',
-            'BUSINESS',
-            'LEADERSHIP',
-            'PHILOSOPHY',
-            'AI & INNOVATION',
-            'PRODUCT',
-            'HUMAN THINKING',
-            'UX',
-          ].map((tag, i) => (
-            <span
-              key={tag}
-              style={{
-                fontFamily: 'Space Grotesk, sans-serif',
-                fontSize: 10,
-                letterSpacing: '0.14em',
-                color: i === 0 ? '#00D4FF' : 'rgba(248,248,248,0.18)',
-              }}
-            >
-              {tag}
-            </span>
           ))}
         </div>
+
+        <div className="h-reveal" style={{ marginTop: 16, overflow: 'hidden', WebkitMaskImage: 'linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent)', maskImage: 'linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent)' }}>
+          <div style={{ display: 'flex', gap: 10, width: 'max-content', animation: 'chScroll 45s linear infinite' }}>
+            {[...cats, ...cats].map((c, i) => (
+              <span key={i} style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.16em', color: 'rgba(248,248,248,0.55)', padding: '8px 14px', borderRadius: 999, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', whiteSpace: 'nowrap' }}>
+                {c}
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
+
+      <style>{`
+        .ch-panel::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s;
+          background: radial-gradient(380px circle at var(--x,50%) var(--y,50%), rgba(122,231,255,0.1), transparent 60%); }
+        .ch-panel:hover::before { opacity: 1; }
+        @keyframes chScroll { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+        @media (max-width: 820px) {
+          .ch-panel { grid-template-columns: 1fr !important; }
+          .ch-cell { border-left: none !important; border-top: 1px solid rgba(255,255,255,0.07); }
+          .ch-cell:first-child { border-top: none; }
+        }
+      `}</style>
     </section>
   )
 }
 
+/* ─────────────────────────────────────────────────
+   Slim divider — words drift with scroll
+───────────────────────────────────────────────── */
 function MarqueeDivider() {
+  const ref = useRef()
+
+  useGSAP(() => {
+    homeMotion(() => {
+      gsap.fromTo(ref.current.querySelector('.md-row'), { xPercent: 0 }, {
+        xPercent: -30, ease: 'none',
+        scrollTrigger: { trigger: ref.current, start: 'top bottom', end: 'bottom top', scrub: 1 },
+      })
+    })
+  }, { scope: ref })
+
+  const words = ['ONE IDEA', 'ONE WEBSITE', 'EVERY DAY', 'SOFT DESIGN', 'BUILT IN PUBLIC']
+
   return (
-    <div
-      style={{
-        overflow: 'hidden',
-        borderTop: '1px solid rgba(255,255,255,0.05)',
-        borderBottom: '1px solid rgba(255,255,255,0.05)',
-        background: '#040404',
-        padding: '16px 0',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          whiteSpace: 'nowrap',
-          animation: 'marqueeScroll 32s linear infinite',
-        }}
-      >
-        {[...Array(2)].map((_, i) => (
-          <span
-            key={i}
-            style={{
-              fontFamily: 'Space Grotesk, sans-serif',
-              fontWeight: 700,
-              fontSize: 'clamp(28px, 5vw, 56px)',
-              letterSpacing: '-0.02em',
-              color: 'transparent',
-              WebkitTextStroke: '1px rgba(255,255,255,0.08)',
-            }}
-          >
-            CREATIVITY &nbsp;×&nbsp; TECHNOLOGY &nbsp;×&nbsp; DESIGN &nbsp;×&nbsp; BUSINESS
-            &nbsp;×&nbsp; LEADERSHIP &nbsp;×&nbsp; PHILOSOPHY &nbsp;×&nbsp; AI &amp;
-            INNOVATION &nbsp;×&nbsp; PRODUCT &nbsp;×&nbsp; HUMAN THINKING &nbsp;×&nbsp; UX
-            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+    <div ref={ref} style={{ padding: 'clamp(22px,3vw,36px) 0', overflow: 'hidden', background: '#05070b', borderTop: '1px solid rgba(255,255,255,0.05)', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+      <div className="md-row" style={{ display: 'flex', alignItems: 'center', gap: '0.45em', whiteSpace: 'nowrap', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 'clamp(30px,4.6vw,64px)', letterSpacing: '-0.03em', lineHeight: 1 }}>
+        {[...words, ...words, ...words].map((w, i) => (
+          <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45em' }}>
+            <span style={i % 2 ? { color: 'transparent', WebkitTextStroke: '1px rgba(248,248,248,0.25)' } : softGrad}>{w}</span>
+            <span style={{ fontSize: '0.4em', color: 'rgba(167,139,250,0.6)' }}>✦</span>
           </span>
         ))}
       </div>
@@ -1066,736 +842,262 @@ function ArchiveSection() {
   )
 }
 
+/* ─────────────────────────────────────────────────
+   03 — ABOUT · 3D profile card + skills
+───────────────────────────────────────────────── */
+const SKILLS = [['PRODUCT DESIGN', 92], ['FRONTEND DEV', 85], ['CREATIVE TECH', 78], ['STRATEGIC THINKING', 70]]
+
 function AboutSection() {
   const ref = useRef()
+  const cardRef = useRef()
+  const tilt = useRef(null)
 
-  useGSAP(
-    () => {
-      gsap.from(ref.current.querySelectorAll('.about-reveal'), {
-        y: 40,
-        opacity: 0,
-        stagger: 0.12,
-        duration: 0.9,
-        ease: 'power3.out',
-        scrollTrigger: { trigger: ref.current, start: 'top 72%' },
+  useGSAP(() => {
+    homeMotion(() => {
+      homeReveal(ref.current)
+      gsap.from(ref.current.querySelectorAll('.sk-fill'), {
+        scaleX: 0, stagger: 0.12, duration: 1.6, ease: 'expo.out',
+        scrollTrigger: { trigger: ref.current.querySelector('.sk-list'), start: 'top 88%' },
       })
+      tilt.current = {
+        x: gsap.quickTo(cardRef.current, 'rotationX', { duration: 0.8, ease: 'power3' }),
+        y: gsap.quickTo(cardRef.current, 'rotationY', { duration: 0.8, ease: 'power3' }),
+      }
+      return () => { tilt.current = null }
+    })
+  }, { scope: ref })
 
-      /* Animate skill bars on scroll */
-      ScrollTrigger.create({
-        trigger: ref.current,
-        start: 'top 65%',
-        onEnter() {
-          ref.current.querySelectorAll('.skill-bar-fill').forEach((el) => {
-            el.style.animationPlayState = 'running'
-          })
-        },
-      })
-    },
-    { scope: ref },
-  )
+  const onCardMove = (e) => {
+    spotlight(e)
+    if (!tilt.current) return
+    const r = e.currentTarget.getBoundingClientRect()
+    tilt.current.y(((e.clientX - r.left) / r.width - 0.5) * 12)
+    tilt.current.x(-((e.clientY - r.top) / r.height - 0.5) * 10)
+  }
+  const onCardLeave = () => { tilt.current?.x(0); tilt.current?.y(0) }
 
   return (
-    <section
-      ref={ref}
-      id="about"
-      style={{
-        padding: 'clamp(52px, 6.5vw, 88px) 0',
-        borderTop: '1px solid rgba(255,255,255,0.07)',
-        background: '#080808',
-        position: 'relative',
-        overflow: 'hidden',
-      }}
-    >
-      {/* Watermark number */}
-      <div
-        style={{
-          position: 'absolute',
-          right: -20,
-          top: '50%',
-          transform: 'translateY(-50%)',
-          fontFamily: 'Space Grotesk, sans-serif',
-          fontWeight: 700,
-          fontSize: 'clamp(140px, 22vw, 320px)',
-          lineHeight: 1,
-          letterSpacing: '-0.06em',
-          color: 'rgba(255,255,255,0.025)',
-          userSelect: 'none',
-          pointerEvents: 'none',
-        }}
-      >
-        03
-      </div>
-
-      <div className="container-wide" style={{ position: 'relative', zIndex: 1 }}>
-        {/* Section header */}
-        <div
-          className="about-reveal"
-          style={{ marginBottom: 'clamp(48px, 6vw, 72px)' }}
-        >
-          <div
-            style={{
-              fontFamily: 'Space Grotesk, sans-serif',
-              fontSize: 10,
-              letterSpacing: '0.18em',
-              color: 'rgba(248,248,248,0.2)',
-              marginBottom: 16,
-            }}
-          >
-            03 — ABOUT
-          </div>
-          <div style={{ display: 'flex', gap: 'clamp(16px, 3vw, 32px)', flexWrap: 'wrap' }}>
-            {['I OBSERVE.', 'I QUESTION.', 'I BUILD.'].map((word, i) => (
-              <span
-                key={word}
-                style={{
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  fontWeight: 700,
-                  fontSize: 'clamp(28px, 4.5vw, 60px)',
-                  letterSpacing: '-0.03em',
-                  color: i === 2 ? '#00D4FF' : '#f8f8f8',
-                }}
-              >
-                {word}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        {/* Two-column grid */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: 'clamp(32px, 5vw, 80px)',
-            alignItems: 'start',
-          }}
-        >
-          {/* Left: quote card + tags */}
-          <div className="about-reveal">
-            <div
-              style={{
-                background:
-                  'linear-gradient(135deg, rgba(0,212,255,0.08) 0%, transparent 60%)',
-                border: '1px solid rgba(0,212,255,0.12)',
-                padding: 'clamp(24px, 3vw, 36px)',
-                marginBottom: 24,
-                position: 'relative',
-              }}
-            >
-              {/* Left accent bar */}
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  width: 2,
-                  height: '100%',
-                  background: 'linear-gradient(to bottom, #00D4FF, transparent)',
-                }}
-              />
-              <p
-                style={{
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  fontWeight: 500,
-                  fontSize: 'clamp(17px, 2.2vw, 22px)',
-                  lineHeight: 1.4,
-                  letterSpacing: '-0.01em',
-                  color: 'rgba(248,248,248,0.8)',
-                  margin: '0 0 16px',
-                }}
-              >
-                "I don't just accept how things are. I ask why they work, what they assume, and what they miss."
-              </p>
-              <div
-                style={{
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  fontSize: 10,
-                  letterSpacing: '0.14em',
-                  color: '#00D4FF',
-                  opacity: 0.6,
-                }}
-              >
-                — RAJ NANDANI
+    <section ref={ref} id="about" style={{ padding: 'clamp(56px,7vw,96px) 0', background: '#05070b', position: 'relative', overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', left: '-10%', top: '20%', width: '36vw', height: '36vw', borderRadius: '50%', background: '#0a66c2', filter: 'blur(110px)', opacity: 0.22, pointerEvents: 'none' }} />
+      <div className="ab-grid" style={{ ...homeWrap, display: 'grid', gridTemplateColumns: '0.9fr 1.1fr', gap: 'clamp(32px,5vw,80px)', alignItems: 'center' }}>
+        {/* Profile card */}
+        <div className="h-reveal" style={{ perspective: 1200 }}>
+          <div ref={cardRef} className="ab-card" onPointerMove={onCardMove} onPointerLeave={onCardLeave} style={{ ...softGlass, position: 'relative', overflow: 'hidden', borderRadius: 30, padding: 'clamp(24px,2.8vw,34px)', transformStyle: 'preserve-3d' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+              <div style={{ position: 'relative', width: 64, height: 64, flexShrink: 0 }}>
+                <div style={{ position: 'absolute', inset: -3, borderRadius: '50%', background: 'conic-gradient(#7AE7FF, #a78bfa, #0a66c2, #7AE7FF)', animation: 'abSpin 6s linear infinite' }} />
+                <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'linear-gradient(135deg, #12223d, #0a1222)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 20, color: '#f8f8f8' }}>RN</div>
               </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 20, color: '#f8f8f8' }}>Raj Nandani</div>
+                <div style={{ fontFamily: 'Inter, sans-serif', fontSize: 13, color: 'rgba(248,248,248,0.5)' }}>Creative technologist</div>
+              </div>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: 999, background: 'rgba(122,231,255,0.1)', fontFamily: 'Space Grotesk, sans-serif', fontSize: 9, letterSpacing: '0.14em', color: '#7AE7FF' }}>
+                <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#7AE7FF', boxShadow: '0 0 8px #7AE7FF' }} />OPEN TO COLLABORATE
+              </span>
             </div>
 
-            {/* Skill progress bars */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {[
-                { label: 'PRODUCT DESIGN', pct: 92 },
-                { label: 'FRONTEND DEV', pct: 85 },
-                { label: 'CREATIVE TECH', pct: 78 },
-                { label: 'STRATEGIC THINKING', pct: 70 },
-              ].map(({ label, pct }) => (
-                <div key={label}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
-                    <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 9, letterSpacing: '0.14em', color: 'rgba(248,248,248,0.35)' }}>
-                      {label}
-                    </span>
-                    <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 9, letterSpacing: '0.08em', color: 'rgba(0,212,255,0.6)' }}>
-                      {pct}%
-                    </span>
-                  </div>
-                  <div style={{ height: 2, background: 'rgba(255,255,255,0.06)', position: 'relative', overflow: 'hidden' }}>
-                    <div
-                      className="skill-bar-fill"
-                      style={{
-                        position: 'absolute', top: 0, left: 0, height: '100%',
-                        width: `${pct}%`,
-                        background: 'linear-gradient(to right, #00D4FF, #7AE7FF)',
-                        transformOrigin: 'left',
-                        transform: 'scaleX(0)',
-                        animation: 'barFill 1.4s cubic-bezier(0.16,1,0.3,1) forwards',
-                        animationPlayState: 'paused',
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+            <p style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 500, fontSize: 'clamp(17px,1.5vw,20px)', lineHeight: 1.45, color: 'rgba(248,248,248,0.88)', margin: '26px 0', letterSpacing: '-0.01em' }}>
+              “I don't just accept how things are. I ask why they work, what they assume, and <span style={softGrad}>what they miss.</span>”
+            </p>
 
-          {/* Right: text + mini stats */}
-          <div
-            className="about-reveal"
-            style={{ display: 'flex', flexDirection: 'column', gap: 20 }}
-          >
-            {[
-              'Raj Nandani is a creative technologist obsessed with the intersection of design, technology, and human behavior.',
-              'This 90-day project is a public record of how I think — not just what I build. Each day is a different question, perspective, or observation transformed into a digital experience.',
-              "My background spans product design, frontend development, and strategic thinking. I'm drawn to problems that sit at the edge of what's technically possible and what's humanly meaningful.",
-            ].map((para, i) => (
-              <p
-                key={i}
-                style={{
-                  fontFamily: 'Inter, sans-serif',
-                  fontSize: 15,
-                  lineHeight: 1.75,
-                  color: 'rgba(248,248,248,0.5)',
-                  margin: 0,
-                }}
-              >
-                {para}
-              </p>
-            ))}
-
-            {/* Mini stats strip */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, 1fr)',
-                marginTop: 8,
-                border: '1px solid rgba(255,255,255,0.06)',
-              }}
-            >
-              {[
-                ['90', 'DAYS'],
-                ['10', 'CATEGORIES'],
-                ['01', 'LIVE NOW'],
-              ].map(([num, label], i) => (
-                <div
-                  key={label}
-                  style={{
-                    padding: '20px 16px',
-                    borderRight: i < 2 ? '1px solid rgba(255,255,255,0.06)' : 'none',
-                    textAlign: 'center',
-                  }}
-                >
-                  <div
-                    style={{
-                      fontFamily: 'Space Grotesk, sans-serif',
-                      fontWeight: 700,
-                      fontSize: 28,
-                      letterSpacing: '-0.03em',
-                      color: label === 'LIVE NOW' ? '#00D4FF' : '#f8f8f8',
-                    }}
-                  >
-                    {num}
-                  </div>
-                  <div
-                    style={{
-                      fontFamily: 'Space Grotesk, sans-serif',
-                      fontSize: 9,
-                      letterSpacing: '0.14em',
-                      color: 'rgba(248,248,248,0.25)',
-                      marginTop: 4,
-                    }}
-                  >
-                    {label}
-                  </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+              {[['90', 'DAYS'], ['10', 'CATEGORIES'], ['01', 'LIVE NOW']].map(([n, l]) => (
+                <div key={l} style={{ padding: '14px 12px', borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 24, lineHeight: 1, ...(l === 'LIVE NOW' ? softGrad : { color: '#f8f8f8' }) }}>{n}</div>
+                  <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 9, letterSpacing: '0.16em', color: 'rgba(248,248,248,0.4)', marginTop: 6 }}>{l}</div>
                 </div>
               ))}
             </div>
           </div>
         </div>
+
+        {/* Copy + skills */}
+        <div>
+          <SoftLabel n="03">ABOUT</SoftLabel>
+          <h2 style={{ margin: '22px 0 0', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 'clamp(34px,4.4vw,64px)', lineHeight: 1, letterSpacing: '-0.035em' }}>
+            <span className="h-reveal" style={{ display: 'block', color: '#f8f8f8' }}>I observe.</span>
+            <span className="h-reveal" style={{ display: 'block', color: 'rgba(248,248,248,0.42)' }}>I question.</span>
+            <span className="h-reveal" style={{ display: 'block', ...softGrad, paddingBottom: 4 }}>I build.</span>
+          </h2>
+          <p className="h-reveal" style={{ fontFamily: 'Inter, sans-serif', fontSize: 15, lineHeight: 1.75, color: 'rgba(248,248,248,0.55)', maxWidth: 500, margin: '22px 0 30px' }}>
+            A creative technologist at the meeting point of design, technology and human behaviour. This project is a public record of how I think, not just what I build.
+          </p>
+          <div className="sk-list h-reveal" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '18px 28px', maxWidth: 540 }}>
+            {SKILLS.map(([label, pct]) => (
+              <div key={label}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.14em', marginBottom: 8 }}>
+                  <span style={{ color: 'rgba(248,248,248,0.65)' }}>{label}</span>
+                  <span style={{ color: '#7AE7FF' }}>{pct}%</span>
+                </div>
+                <div style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+                  <div className="sk-fill" style={{ width: `${pct}%`, height: '100%', borderRadius: 3, transformOrigin: 'left', background: 'linear-gradient(90deg, #7AE7FF, #a78bfa)', boxShadow: '0 0 12px rgba(122,231,255,0.5)' }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
+
+      <style>{`
+        .ab-card::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s;
+          background: radial-gradient(340px circle at var(--x,50%) var(--y,50%), rgba(167,139,250,0.14), transparent 60%); }
+        .ab-card:hover::before { opacity: 1; }
+        @keyframes abSpin { to { transform: rotate(360deg) } }
+        @media (max-width: 900px) { .ab-grid { grid-template-columns: 1fr !important; } }
+        @media (max-width: 520px) { .sk-list { grid-template-columns: 1fr !important; } }
+      `}</style>
     </section>
   )
 }
+
+/* ─────────────────────────────────────────────────
+   04 — PHILOSOPHY · scroll-lit statement, light follows cursor
+───────────────────────────────────────────────── */
+const PHILOSOPHY = "I don't just want to build websites. I want to *express* *ideas* through them."
 
 function PhilosophySection() {
   const ref = useRef()
+  const orbRef = useRef()
+  const follow = useRef(null)
 
-  useGSAP(
-    () => {
-      const words = ref.current.querySelectorAll('.manifesto-word')
-      gsap.from(words, {
-        y: 60,
-        opacity: 0,
-        stagger: 0.06,
-        duration: 1,
-        ease: 'power4.out',
-        scrollTrigger: { trigger: ref.current, start: 'top 70%' },
+  useGSAP(() => {
+    homeMotion(() => {
+      homeReveal(ref.current)
+      gsap.fromTo(ref.current.querySelectorAll('.ph-word'), { opacity: 0.15, filter: 'blur(4px)' }, {
+        opacity: 1, filter: 'blur(0px)', stagger: 0.1, ease: 'none',
+        scrollTrigger: { trigger: ref.current.querySelector('.ph-text'), start: 'top 82%', end: 'bottom 55%', scrub: true },
       })
-      gsap.from(ref.current.querySelector('.phil-sub'), {
-        y: 20,
-        opacity: 0,
-        duration: 0.8,
-        delay: 0.3,
-        ease: 'power3.out',
-        scrollTrigger: { trigger: ref.current, start: 'top 65%' },
-      })
-      gsap.from(ref.current.querySelector('.phil-line'), {
-        scaleX: 0,
-        duration: 1.2,
-        ease: 'power3.inOut',
-        transformOrigin: 'left',
-        scrollTrigger: { trigger: ref.current, start: 'top 70%' },
-      })
-    },
-    { scope: ref },
-  )
+      follow.current = {
+        x: gsap.quickTo(orbRef.current, 'x', { duration: 1.6, ease: 'power3' }),
+        y: gsap.quickTo(orbRef.current, 'y', { duration: 1.6, ease: 'power3' }),
+      }
+      return () => { follow.current = null }
+    })
+  }, { scope: ref })
 
-  const lines = [
-    "I DON'T JUST WANT",
-    'TO BUILD WEBSITES.',
-    'I WANT TO EXPRESS',
-    'IDEAS THROUGH THEM.',
-  ]
+  const onMove = (e) => {
+    if (!follow.current) return
+    const r = ref.current.getBoundingClientRect()
+    follow.current.x(e.clientX - r.left - r.width / 2)
+    follow.current.y(e.clientY - r.top - r.height / 2)
+  }
 
   return (
-    <section
-      ref={ref}
-      id="philosophy"
-      style={{
-        padding: 'clamp(52px, 6.5vw, 88px) 0',
-        borderTop: '1px solid rgba(255,255,255,0.07)',
-        background: '#060606',
-        position: 'relative',
-        overflow: 'hidden',
-      }}
-    >
-      {/* Background watermark */}
-      <div
-        style={{
-          position: 'absolute',
-          left: -20,
-          bottom: -40,
-          fontFamily: 'Space Grotesk, sans-serif',
-          fontWeight: 700,
-          fontSize: 'clamp(200px, 30vw, 400px)',
-          lineHeight: 1,
-          letterSpacing: '-0.08em',
-          color: 'rgba(0,212,255,0.025)',
-          userSelect: 'none',
-          pointerEvents: 'none',
-        }}
-      >
-        04
+    <section ref={ref} id="philosophy" onPointerMove={onMove} style={{ padding: 'clamp(64px,8vw,112px) 0', background: '#05070b', position: 'relative', overflow: 'hidden', textAlign: 'center' }}>
+      <div style={{ position: 'absolute', left: '50%', top: '50%', width: 0, height: 0 }}>
+        <div ref={orbRef} style={{ position: 'absolute', width: '42vw', height: '42vw', left: '-21vw', top: '-21vw', borderRadius: '50%', background: 'radial-gradient(circle, rgba(167,139,250,0.35), rgba(10,102,194,0.25) 45%, transparent 70%)', filter: 'blur(40px)', pointerEvents: 'none' }} />
       </div>
-
-      <div className="container-wide" style={{ position: 'relative', zIndex: 1 }}>
-        <div style={{ display: 'flex', gap: 'clamp(24px, 4vw, 48px)', alignItems: 'flex-start' }}>
-          {/* Rotated side label */}
-          <div
-            style={{
-              flexShrink: 0,
-              paddingTop: 12,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <div
-              style={{
-                fontFamily: 'Space Grotesk, sans-serif',
-                fontSize: 10,
-                letterSpacing: '0.16em',
-                color: 'rgba(248,248,248,0.15)',
-                writingMode: 'vertical-rl',
-                textOrientation: 'mixed',
-                transform: 'rotate(180deg)',
-              }}
-            >
-              04 — MY PHILOSOPHY
-            </div>
-          </div>
-
-          <div style={{ flex: 1 }}>
-            {/* Animated divider */}
-            <div
-              className="phil-line"
-              style={{
-                height: 1,
-                background: 'linear-gradient(to right, #00D4FF, rgba(255,255,255,0.08))',
-                marginBottom: 40,
-              }}
-            />
-
-            <div style={{ marginBottom: 40 }}>
-              {lines.map((line, li) => (
-                <div key={li} style={{ overflow: 'hidden', lineHeight: 1.1 }}>
-                  {line.split(' ').map((word, wi) => (
-                    <span
-                      key={wi}
-                      className="manifesto-word"
-                      style={{
-                        display: 'inline-block',
-                        fontFamily: 'Space Grotesk, sans-serif',
-                        fontWeight: 700,
-                        fontSize: 'clamp(36px, 7vw, 100px)',
-                        letterSpacing: '-0.03em',
-                        color: li >= 2 ? '#00D4FF' : '#f8f8f8',
-                        marginRight: '0.25em',
-                      }}
-                    >
-                      {word}
-                    </span>
-                  ))}
-                </div>
-              ))}
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'flex-end',
-                flexWrap: 'wrap',
-                gap: 32,
-              }}
-            >
-              <p
-                className="phil-sub"
-                style={{
-                  fontFamily: 'Inter, sans-serif',
-                  fontSize: 16,
-                  lineHeight: 1.7,
-                  color: 'rgba(248,248,248,0.4)',
-                  maxWidth: 480,
-                  margin: 0,
-                }}
-              >
-                Every one of these 90 days is a proof of that statement. Technology is a medium,
-                not an endpoint. What you say with it matters more than how you built it.
-              </p>
-              <div
-                style={{
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  fontSize: 10,
-                  letterSpacing: '0.14em',
-                  color: 'rgba(248,248,248,0.15)',
-                  textAlign: 'right',
-                }}
-              >
-                <div>DEC 2026</div>
-                <div style={{ color: '#00D4FF', marginTop: 4 }}>→ MAR 2027</div>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div style={homeWrap}>
+        <SoftLabel n="04">PHILOSOPHY</SoftLabel>
+        <p className="ph-text" style={{ margin: '28px auto 0', maxWidth: 980, fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 'clamp(30px,4.4vw,64px)', lineHeight: 1.08, letterSpacing: '-0.035em', color: '#f8f8f8' }}>
+          {PHILOSOPHY.split(' ').map((w, i) => {
+            const hot = w.startsWith('*')
+            return <span key={i} className="ph-word" style={hot ? softGrad : undefined}>{w.replace(/\*/g, '')} </span>
+          })}
+        </p>
+        <p className="h-reveal" style={{ fontFamily: 'Inter, sans-serif', fontSize: 15, lineHeight: 1.7, color: 'rgba(248,248,248,0.5)', maxWidth: 460, margin: '26px auto 0' }}>
+          Technology is the medium. The idea is the message. Every one of these 90 days is proof of that.
+        </p>
       </div>
     </section>
   )
 }
 
+/* ─────────────────────────────────────────────────
+   05 — CONNECT · magnetic glass cards
+───────────────────────────────────────────────── */
 function SocialSection() {
   const ref = useRef()
 
-  useGSAP(
-    () => {
-      gsap.from(ref.current.querySelectorAll('.social-item'), {
-        y: 30,
-        opacity: 0,
-        stagger: 0.12,
-        duration: 0.9,
-        ease: 'power3.out',
-        scrollTrigger: { trigger: ref.current, start: 'top 78%' },
+  useGSAP(() => {
+    homeMotion(() => {
+      homeReveal(ref.current)
+      gsap.from(ref.current.querySelectorAll('.so-card'), {
+        y: 50, opacity: 0, stagger: 0.12, duration: 1.2, ease: 'expo.out', clearProps: 'transform',
+        scrollTrigger: { trigger: ref.current.querySelector('.so-grid'), start: 'top 85%' },
       })
-    },
-    { scope: ref },
-  )
+    })
+  }, { scope: ref })
+
+  const magnet = (e) => {
+    spotlight(e)
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const r = e.currentTarget.getBoundingClientRect()
+    gsap.to(e.currentTarget, { x: (e.clientX - r.left - r.width / 2) * 0.05, y: (e.clientY - r.top - r.height / 2) * 0.08, duration: 0.6, ease: 'power3.out' })
+  }
+  const release = (e) => gsap.to(e.currentTarget, { x: 0, y: 0, duration: 0.9, ease: 'elastic.out(1, 0.5)' })
 
   return (
-    <section
-      ref={ref}
-      style={{
-        padding: 'clamp(52px, 6.5vw, 80px) 0',
-        borderTop: '1px solid rgba(255,255,255,0.07)',
-        background: '#080808',
-      }}
-    >
-      <div className="container-wide">
-        {/* Header */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-end',
-            marginBottom: 48,
-            flexWrap: 'wrap',
-            gap: 24,
-          }}
-        >
+    <section ref={ref} style={{ padding: 'clamp(56px,7vw,96px) 0', background: '#05070b', position: 'relative', overflow: 'hidden', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+      <div style={homeWrap}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 24, flexWrap: 'wrap', marginBottom: 'clamp(28px,3.5vw,44px)' }}>
           <div>
-            <div
-              style={{
-                fontFamily: 'Space Grotesk, sans-serif',
-                fontSize: 10,
-                letterSpacing: '0.18em',
-                color: 'rgba(248,248,248,0.2)',
-                marginBottom: 12,
-              }}
-            >
-              05 — CONNECT
-            </div>
-            <h2
-              style={{
-                fontFamily: 'Space Grotesk, sans-serif',
-                fontWeight: 700,
-                fontSize: 'clamp(28px, 4.5vw, 56px)',
-                letterSpacing: '-0.03em',
-                color: '#f8f8f8',
-                margin: 0,
-                lineHeight: 1.1,
-              }}
-            >
-              LET'S BUILD{' '}
-              <span style={{ color: '#00D4FF' }}>SOMETHING.</span>
+            <SoftLabel n="05">CONNECT</SoftLabel>
+            <h2 style={{ margin: '22px 0 0', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 'clamp(34px,4.4vw,64px)', lineHeight: 1, letterSpacing: '-0.035em', color: '#f8f8f8' }}>
+              <span className="h-reveal" style={{ display: 'block' }}>Let's build something</span>
+              <span className="h-reveal" style={{ display: 'block', ...softGrad, paddingBottom: 4 }}>meaningful.</span>
             </h2>
           </div>
-          <p
-            style={{
-              fontFamily: 'Inter, sans-serif',
-              fontSize: 14,
-              lineHeight: 1.6,
-              color: 'rgba(248,248,248,0.3)',
-              maxWidth: 220,
-              margin: 0,
-              textAlign: 'right',
-            }}
-          >
-            90 days of work.
-            <br />
-            Open to conversation.
+          <p className="h-reveal" style={{ fontFamily: 'Inter, sans-serif', fontSize: 15, lineHeight: 1.7, color: 'rgba(248,248,248,0.5)', maxWidth: 340, margin: 0 }}>
+            Open to conversation, collaboration and good ideas. Say hello where I post every day.
           </p>
         </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
-            gap: 2,
-          }}
-        >
-          {/* LinkedIn — featured */}
-          <a
-            href="https://www.linkedin.com/in/raj-nandani-819898200/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="social-item"
-            style={{
-              display: 'block',
-              textDecoration: 'none',
-              background:
-                'linear-gradient(135deg, rgba(0,212,255,0.1) 0%, rgba(0,212,255,0.03) 50%, transparent 100%)',
-              border: '1px solid rgba(0,212,255,0.2)',
-              padding: 'clamp(32px, 4vw, 48px)',
-              position: 'relative',
-              overflow: 'hidden',
-              transition: 'border-color 0.3s, transform 0.3s',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = 'rgba(0,212,255,0.5)'
-              e.currentTarget.style.transform = 'translateY(-3px)'
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = 'rgba(0,212,255,0.2)'
-              e.currentTarget.style.transform = 'none'
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'flex-start',
-                marginBottom: 28,
-              }}
-            >
-              <div
-                style={{
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  fontWeight: 700,
-                  fontSize: 'clamp(28px, 4vw, 48px)',
-                  letterSpacing: '-0.02em',
-                  color: '#00D4FF',
-                }}
-              >
-                LINKEDIN
+        <div className="so-grid" style={{ display: 'grid', gridTemplateColumns: '1.35fr 1fr', gap: 16 }}>
+          <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer" className="so-card" onPointerMove={magnet} onPointerLeave={release} style={{
+            background: 'radial-gradient(circle at 85% 15%, rgba(122,231,255,0.28), transparent 45%), linear-gradient(145deg, #0d3a6e 0%, #0a2550 50%, #081733 100%)',
+            border: '1px solid rgba(122,231,255,0.25)',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <div style={{ width: 52, height: 52, borderRadius: 16, background: 'linear-gradient(145deg, #2a96f5, #0a66c2)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 30px rgba(10,102,194,0.6), inset 0 1px 0 rgba(255,255,255,0.35)' }}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28z" /></svg>
               </div>
-              <span style={{ color: 'rgba(0,212,255,0.6)', fontSize: 24 }}>↗</span>
+              <span className="so-arrow">↗</span>
             </div>
-            <p
-              style={{
-                fontFamily: 'Inter, sans-serif',
-                fontSize: 15,
-                lineHeight: 1.6,
-                color: 'rgba(248,248,248,0.5)',
-                margin: '0 0 28px',
-              }}
-            >
-              Professional insights, project updates, and creative thinking. Follow the
-              90-day journey live.
-            </p>
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '8px 20px',
-                border: '1px solid rgba(0,212,255,0.3)',
-                fontFamily: 'Space Grotesk, sans-serif',
-                fontSize: 10,
-                letterSpacing: '0.14em',
-                color: '#00D4FF',
-              }}
-            >
-              <span
-                style={{
-                  width: 5,
-                  height: 5,
-                  borderRadius: '50%',
-                  background: '#00D4FF',
-                  boxShadow: '0 0 6px #00D4FF',
-                  display: 'inline-block',
-                  animation: 'aquaPulse 2s ease-in-out infinite',
-                }}
-              />
-              FOLLOW NOW
+            <div>
+              <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.2em', color: '#7AE7FF', marginBottom: 8 }}>DAILY POSTS · PRIMARY</div>
+              <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 'clamp(26px,2.6vw,36px)', color: '#f8f8f8', letterSpacing: '-0.02em' }}>LinkedIn</div>
+              <div style={{ fontFamily: 'Inter, sans-serif', fontSize: 14, lineHeight: 1.6, color: 'rgba(248,248,248,0.65)', marginTop: 8, maxWidth: 380 }}>Every new website lands here first, with the idea behind it. Follow the journey and join the conversation.</div>
             </div>
-            <div
-              style={{
-                position: 'absolute',
-                bottom: -40,
-                right: -40,
-                width: 200,
-                height: 200,
-                borderRadius: '50%',
-                background:
-                  'radial-gradient(circle, rgba(0,212,255,0.08) 0%, transparent 70%)',
-                pointerEvents: 'none',
-              }}
-            />
           </a>
 
-          {/* GitHub */}
-          <a
-            href="https://github.com/nandani77"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="social-item"
-            style={{
-              display: 'block',
-              textDecoration: 'none',
-              background: '#0a0a0a',
-              border: '1px solid rgba(255,255,255,0.07)',
-              padding: 'clamp(32px, 4vw, 48px)',
-              position: 'relative',
-              overflow: 'hidden',
-              transition: 'border-color 0.3s, transform 0.3s',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'
-              e.currentTarget.style.transform = 'translateY(-3px)'
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = 'rgba(255,255,255,0.07)'
-              e.currentTarget.style.transform = 'none'
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'flex-start',
-                marginBottom: 28,
-              }}
-            >
-              <div
-                style={{
-                  fontFamily: 'Space Grotesk, sans-serif',
-                  fontWeight: 700,
-                  fontSize: 'clamp(28px, 4vw, 48px)',
-                  letterSpacing: '-0.02em',
-                  color: '#f8f8f8',
-                }}
-              >
-                GITHUB
+          <a href="https://github.com/nandani77" target="_blank" rel="noopener noreferrer" className="so-card" onPointerMove={magnet} onPointerLeave={release} style={{ ...softGlass }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <div style={{ width: 52, height: 52, borderRadius: 16, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="#f8f8f8"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0C17.3 4.8 18.3 5 18.3 5c.7 1.6.2 2.8.1 3.2.8.8 1.3 1.9 1.3 3.1 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1.1.9 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3" /></svg>
               </div>
-              <span style={{ color: 'rgba(248,248,248,0.3)', fontSize: 24 }}>↗</span>
+              <span className="so-arrow">↗</span>
             </div>
-            <p
-              style={{
-                fontFamily: 'Inter, sans-serif',
-                fontSize: 15,
-                lineHeight: 1.6,
-                color: 'rgba(248,248,248,0.4)',
-                margin: '0 0 28px',
-              }}
-            >
-              Open source code, experiments, and all 90 day experiences. Everything is
-              built in public.
-            </p>
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '8px 20px',
-                border: '1px solid rgba(255,255,255,0.1)',
-                fontFamily: 'Space Grotesk, sans-serif',
-                fontSize: 10,
-                letterSpacing: '0.14em',
-                color: 'rgba(248,248,248,0.4)',
-              }}
-            >
-              VIEW CODE
+            <div>
+              <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 11, color: 'rgba(122,231,255,0.8)', marginBottom: 10 }}>{'{ day: 01, status: "live", total: 90 }'}</div>
+              <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 'clamp(26px,2.6vw,36px)', color: '#f8f8f8', letterSpacing: '-0.02em' }}>GitHub</div>
+              <div style={{ fontFamily: 'Inter, sans-serif', fontSize: 14, lineHeight: 1.6, color: 'rgba(248,248,248,0.55)', marginTop: 8 }}>The open code behind every one of the 90 experiences.</div>
             </div>
-            {/* Code decoration */}
-            <div
-              style={{
-                position: 'absolute',
-                top: 24,
-                right: 28,
-                fontFamily: 'monospace',
-                fontSize: 11,
-                color: 'rgba(255,255,255,0.05)',
-                userSelect: 'none',
-                pointerEvents: 'none',
-                lineHeight: 1.8,
-                whiteSpace: 'pre',
-              }}
-            >{`{ day: 01,\n  status: 'live',\n  total: 90 }`}</div>
           </a>
         </div>
       </div>
+
+      <style>{`
+        .so-card { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 36px;
+          min-height: 260px; padding: clamp(24px,2.8vw,34px); border-radius: 30px; text-decoration: none; transition: border-color .4s, box-shadow .4s; }
+        .so-card::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s;
+          background: radial-gradient(360px circle at var(--x,50%) var(--y,50%), rgba(255,255,255,0.12), transparent 60%); }
+        .so-card:hover { border-color: rgba(122,231,255,0.45) !important; box-shadow: 0 30px 80px rgba(10,102,194,0.3); }
+        .so-card:hover::before { opacity: 1; }
+        .so-card > * { position: relative; }
+        .so-arrow { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+          font-size: 16px; color: #f8f8f8; border: 1px solid rgba(255,255,255,0.2); transition: transform .4s cubic-bezier(.2,.8,.2,1), background .3s, color .3s; }
+        .so-card:hover .so-arrow { transform: rotate(45deg); background: #7AE7FF; color: #06101c; border-color: transparent; }
+        @media (max-width: 820px) { .so-grid { grid-template-columns: 1fr !important; } }
+      `}</style>
     </section>
   )
 }
 
 export default function HomePage() {
   return (
-    <div style={{ background: '#080808', minHeight: '100svh' }}>
+    <div style={{ background: '#05070b', minHeight: '100svh' }}>
       <HeroSection />
       <IntroSection />
       <ArchiveSection />
