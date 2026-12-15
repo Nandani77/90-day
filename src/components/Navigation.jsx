@@ -11,7 +11,7 @@ const NAV_LINKS = [
 
 const EXT_LINKS = [
   { label: 'LINKEDIN', href: 'https://www.linkedin.com/in/raj-nandani-819898200/' },
-  { label: 'GITHUB', href: 'https://github.com/rajnandani' },
+  { label: 'GITHUB', href: 'https://github.com/nandani77' },
 ]
 
 function MenuIcon({ isOpen }) {

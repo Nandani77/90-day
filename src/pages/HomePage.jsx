@@ -1700,7 +1700,7 @@ function SocialSection() {
 
           {/* GitHub */}
           <a
-            href="https://github.com/rajnandani"
+            href="https://github.com/nandani77"
             target="_blank"
             rel="noopener noreferrer"
             className="social-item"
