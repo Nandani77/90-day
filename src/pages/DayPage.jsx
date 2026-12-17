@@ -3,9 +3,11 @@ import { Link, useParams } from 'react-router-dom'
 import { getDayBySlug } from '../data/days.js'
 
 const Day01 = lazy(() => import('../experiences/Day01.jsx'))
+const Day02 = lazy(() => import('../experiences/Day02.jsx'))
 
 const EXPERIENCE_MAP = {
   'the-day-i-started': Day01,
+  'everyday-product-premium-story': Day02,
 }
 
 function UpcomingPlaceholder({ day }) {

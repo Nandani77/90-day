@@ -22,11 +22,12 @@ export const days = [
     gif: '/Neon Icon Outage to LinkedIn Glow.gif',
   },
   {
-    id: 2, day: '02', title: 'THE DISCIPLINE OF LESS',
-    slug: 'the-discipline-of-less',
-    shortTitle: 'THE DISCIPLINE OF LESS',
-    description: "Minimalism isn't absence. It's the art of making every remaining element fight for its existence.",
-    category: 'DESIGN', status: 'upcoming', date: 'DEC 16 2026', accent: '#f8f8f8',
+    id: 2, day: '02', title: 'AN EVERYDAY PRODUCT.\nA PREMIUM 3D STORY.',
+    slug: 'everyday-product-premium-story',
+    shortTitle: 'EVERYDAY PRODUCT, PREMIUM STORY',
+    description: 'Paneer, told like a luxury brand: floating 3D cubes and a self-playing milk-to-cube journey, built with Claude. Not with one prompt.',
+    category: 'DESIGN', status: 'live', date: 'DEC 16 2026', accent: '#FF6B1A',
+    gif: '/Floating Cubes in Orange Waves.gif',
   },
   {
     id: 3, day: '03', title: 'YOUR FIRST IMPRESSION IS A SYSTEM',

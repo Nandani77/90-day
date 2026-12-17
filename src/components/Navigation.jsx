@@ -85,6 +85,9 @@ export default function Navigation() {
     }
   }
 
+  // Day 02 is a full brand experience with its own header + menu
+  if (location.pathname.startsWith('/day/everyday-product-premium-story')) return null
+
   return (
     <>
       {/* Fixed bar */}

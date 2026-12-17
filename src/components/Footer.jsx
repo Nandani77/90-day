@@ -1,5 +1,8 @@
 import { Link } from 'react-router-dom'
+import { days } from '../data/days.js'
 import { lenisRef } from '../lib/lenis.js'
+
+const LIVE_N = String(days.filter((d) => d.status === 'live').length).padStart(2, '0')
 
 const LINKEDIN_URL = 'https://www.linkedin.com/in/raj-nandani-819898200/'
 const linkStyle = { fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.16em', textDecoration: 'none' }
@@ -37,7 +40,7 @@ export default function Footer() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 999, background: 'rgba(122,231,255,0.08)', border: '1px solid rgba(122,231,255,0.25)', fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.16em', color: '#7AE7FF' }}>
               <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#7AE7FF', animation: 'aquaPulse 2s ease-in-out infinite' }} />
-              DAY 01 — LIVE
+              DAY {LIVE_N} — LIVE
             </span>
             <button type="button" onClick={toTop} className="ft-top" aria-label="Back to top">↑</button>
           </div>

@@ -10,7 +10,12 @@ import { CATEGORIES, days } from '../data/days.js'
 gsap.registerPlugin(ScrollTrigger)
 
 const LINKEDIN_URL = 'https://www.linkedin.com/in/raj-nandani-819898200/'
-const BOOK_PAGES = days.slice(0, 6)
+const LIVE_DAYS = days.filter((d) => d.status === 'live')
+const LATEST = LIVE_DAYS[LIVE_DAYS.length - 1] || days[0]
+const ACCENT = LATEST.accent || '#7AE7FF'
+/* today's page sits on top of the book, the rest follow in order */
+const BOOK_PAGES = [LATEST, ...days.filter((d) => d.id !== LATEST.id)].slice(0, 6)
+const LIVE_N = String(LIVE_DAYS.length).padStart(2, '0')
 const softGrad = { background: 'linear-gradient(90deg, #7AE7FF 0%, #00D4FF 40%, #a78bfa 100%)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s.])\S/g, (c) => c.toUpperCase())
 
@@ -149,7 +154,7 @@ function PostPage({ d, i }) {
     display: 'flex', flexDirection: 'column', gap: 14, textDecoration: 'none',
     background: live ? 'linear-gradient(160deg, #18294a 0%, #0d1830 55%, #0a1224 100%)' : `linear-gradient(160deg, hsl(220 35% ${16 - i}%), hsl(222 40% ${10 - i * 0.5}%))`,
     border: `1px solid rgba(255,255,255,${live ? 0.16 : 0.08})`,
-    boxShadow: live ? '0 40px 80px rgba(0,0,0,0.5), 0 0 60px rgba(122,231,255,0.12), inset 0 1px 0 rgba(255,255,255,0.18)' : '0 20px 50px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: live ? `0 40px 80px rgba(0,0,0,0.5), 0 0 70px ${i === 0 ? `${d.accent}40` : 'rgba(122,231,255,0.12)'}, inset 0 1px 0 rgba(255,255,255,0.18)` : '0 20px 50px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.06)',
     backfaceVisibility: 'hidden',
   }
 
@@ -234,7 +239,7 @@ function HeroSection() {
     >
       {/* Soft light + connection network */}
       <div style={{ position: 'absolute', left: '-10%', top: '-20%', width: '50vw', height: '50vw', borderRadius: '50%', background: '#0a66c2', filter: 'blur(110px)', opacity: 0.35, animation: 'hhDrift 18s ease-in-out infinite alternate', pointerEvents: 'none' }} />
-      <div style={{ position: 'absolute', right: '-8%', bottom: '-25%', width: '45vw', height: '45vw', borderRadius: '50%', background: '#7c5cff', filter: 'blur(120px)', opacity: 0.28, animation: 'hhDrift 22s ease-in-out infinite alternate-reverse', pointerEvents: 'none' }} />
+      <div style={{ position: 'absolute', right: '-8%', bottom: '-25%', width: '45vw', height: '45vw', borderRadius: '50%', background: ACCENT, filter: 'blur(130px)', opacity: 0.3, animation: 'hhDrift 22s ease-in-out infinite alternate-reverse', pointerEvents: 'none' }} />
       <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
       <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 70% 70% at 50% 50%, transparent 40%, rgba(5,7,11,0.75) 100%)', pointerEvents: 'none' }} />
 
@@ -264,20 +269,31 @@ function HeroSection() {
           </p>
 
           <div className="hh-el" style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <Link to={`/day/${days[0].slug}`} className="hh-cta" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '15px 28px', borderRadius: 999, textDecoration: 'none', fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', color: '#06101c', background: 'linear-gradient(135deg, #7AE7FF, #a78bfa)', boxShadow: '0 12px 40px rgba(122,231,255,0.35)' }}>
-              OPEN TODAY'S PAGE <span>→</span>
+            <Link to={`/day/${LATEST.slug}`} className="hh-cta" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '15px 28px', borderRadius: 999, textDecoration: 'none', fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, fontWeight: 700, letterSpacing: '0.14em', color: '#06101c', background: 'linear-gradient(135deg, #7AE7FF, #a78bfa)', boxShadow: '0 12px 40px rgba(122,231,255,0.35)' }}>
+              OPEN DAY {LATEST.day} <span>→</span>
             </Link>
             <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer" className="hh-ghost" style={{ display: 'inline-flex', alignItems: 'center', padding: '15px 26px', borderRadius: 999, textDecoration: 'none', fontFamily: 'Space Grotesk, sans-serif', fontSize: 11, letterSpacing: '0.14em', color: '#f8f8f8', border: '1px solid rgba(255,255,255,0.18)', background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(10px)' }}>
               CONNECT ON LINKEDIN ↗
             </a>
           </div>
 
-          <div className="hh-el" style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 36 }}>
+          <Link to={`/day/${LATEST.slug}`} className="hh-el hh-today" style={{ '--acc': ACCENT }} aria-label={`Open Day ${LATEST.day}`}>
+            <span className="hh-today-media">
+              {LATEST.gif ? <img src={LATEST.gif} alt="" /> : <b>{LATEST.day}</b>}
+            </span>
+            <span style={{ minWidth: 0 }}>
+              <span className="hh-today-k"><i /> TODAY · DAY {LATEST.day} · {LATEST.category}</span>
+              <span className="hh-today-t">{titleCase(LATEST.title.replace(/\n/g, ' ')).replace(/\b(\d)d\b/g, '$1D')}</span>
+            </span>
+            <span className="hh-today-go" aria-hidden="true">→</span>
+          </Link>
+
+          <div className="hh-el" style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 30 }}>
             <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.16em', color: 'rgba(248,248,248,0.4)' }}>PAGES WRITTEN</span>
             <div style={{ width: 160, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-              <div style={{ width: `${(1 / 90) * 100}%`, minWidth: 6, height: '100%', borderRadius: 2, background: 'linear-gradient(90deg, #7AE7FF, #a78bfa)', boxShadow: '0 0 10px #7AE7FF' }} />
+              <div style={{ width: `${(LIVE_DAYS.length / 90) * 100}%`, minWidth: 6, height: '100%', borderRadius: 2, background: 'linear-gradient(90deg, #7AE7FF, #a78bfa)', boxShadow: '0 0 10px #7AE7FF' }} />
             </div>
-            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.16em', color: '#7AE7FF' }}>01 / 90</span>
+            <span style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.16em', color: '#7AE7FF' }}>{LIVE_N} / 90</span>
           </div>
         </div>
 
@@ -295,12 +311,12 @@ function HeroSection() {
           </div>
           <div className="pb-chip-wrap" style={{ position: 'absolute', bottom: '12%', left: '0%', zIndex: 5 }}>
             <div className="pb-chip" style={chipStyle}>
-              <span style={{ ...chipIcon, background: '#a78bfa' }}>✦</span> Day 01 is live
+              <span style={{ ...chipIcon, background: ACCENT, color: '#fff' }}>✦</span> Day {LATEST.day} is live
             </div>
           </div>
           <div className="pb-chip-wrap" style={{ position: 'absolute', bottom: '3%', right: '8%', zIndex: 5 }}>
             <div className="pb-chip" style={{ ...chipStyle, background: 'rgba(10,102,194,0.3)', borderColor: 'rgba(122,231,255,0.35)' }}>
-              <span style={{ ...chipIcon, background: '#0a66c2', color: '#fff' }}>in</span> 89 pages to go
+              <span style={{ ...chipIcon, background: '#0a66c2', color: '#fff' }}>in</span> {90 - LIVE_DAYS.length} pages to go
             </div>
           </div>
         </div>
@@ -311,7 +327,7 @@ function HeroSection() {
         <div style={{ display: 'flex', whiteSpace: 'nowrap', animation: 'ticker 30s linear infinite' }}>
           {[0, 1].map((k) => (
             <span key={k} style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 10, letterSpacing: '0.18em', color: 'rgba(248,248,248,0.3)' }}>
-              RAJ NANDANI® &nbsp;✦&nbsp; THE POST BOOK &nbsp;✦&nbsp; 90 DAYS OF DIGITAL CREATIVITY &nbsp;✦&nbsp; DAY 01: SOFT DESIGN, THE NEW ERA &nbsp;✦&nbsp; TOLD THROUGH WEBSITES, NOT SLIDES &nbsp;✦&nbsp; CONNECT ON LINKEDIN &nbsp;✦&nbsp;&nbsp;
+              RAJ NANDANI® &nbsp;✦&nbsp; THE POST BOOK &nbsp;✦&nbsp; 90 DAYS OF DIGITAL CREATIVITY &nbsp;✦&nbsp; DAY 01: SOFT DESIGN, THE NEW ERA &nbsp;✦&nbsp; DAY 02: PANEER, TOLD LIKE A LUXURY BRAND &nbsp;✦&nbsp; TOLD THROUGH WEBSITES, NOT SLIDES &nbsp;✦&nbsp; CONNECT ON LINKEDIN &nbsp;✦&nbsp;&nbsp;
             </span>
           ))}
         </div>
@@ -329,6 +345,20 @@ function HeroSection() {
         .hh-cta:hover { transform: translateY(-2px); box-shadow: 0 18px 50px rgba(122,231,255,0.55) !important; }
         .hh-ghost:hover { transform: translateY(-2px); border-color: #7AE7FF !important; }
         .hh-pill:hover { background: rgba(122,231,255,0.16) !important; }
+        .hh-today { display: flex; align-items: center; gap: 14px; max-width: 470px; margin-top: 26px; padding: 8px 18px 8px 8px; border-radius: 20px; text-decoration: none;
+          background: linear-gradient(120deg, color-mix(in srgb, var(--acc) 16%, transparent), rgba(255,255,255,0.03));
+          border: 1px solid color-mix(in srgb, var(--acc) 35%, transparent); backdrop-filter: blur(10px);
+          transition: transform .4s cubic-bezier(.2,.8,.2,1), border-color .3s, box-shadow .4s; }
+        .hh-today:hover { transform: translateY(-3px); border-color: var(--acc); box-shadow: 0 18px 50px color-mix(in srgb, var(--acc) 30%, transparent); }
+        .hh-today-media { position: relative; flex: 0 0 auto; width: 92px; height: 58px; border-radius: 13px; overflow: hidden; background: var(--acc); display: grid; place-items: center; }
+        .hh-today-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+        .hh-today:hover .hh-today-media img { transform: scale(1.08); }
+        .hh-today-media b { font: 700 22px 'Space Grotesk', sans-serif; color: #fff; }
+        .hh-today-k { display: flex; align-items: center; gap: 7px; font: 700 9px 'Space Grotesk', sans-serif; letter-spacing: .18em; color: var(--acc); margin-bottom: 5px; }
+        .hh-today-k i { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 10px var(--acc); animation: hhPulse 2s ease-in-out infinite; }
+        .hh-today-t { display: block; font: 600 14px/1.3 'Space Grotesk', sans-serif; color: #f8f8f8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .hh-today-go { margin-left: auto; flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--acc); font-size: 14px; transition: transform .4s cubic-bezier(.2,.8,.2,1); }
+        .hh-today:hover .hh-today-go { transform: translateX(3px) rotate(-8deg); }
         @media (max-width: 900px) {
           .hh-grid { grid-template-columns: 1fr !important; padding-top: 96px !important; }
           .hh-stage { height: 440px !important; }
@@ -902,7 +932,7 @@ function AboutSection() {
             </p>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
-              {[['90', 'DAYS'], ['10', 'CATEGORIES'], ['01', 'LIVE NOW']].map(([n, l]) => (
+              {[['90', 'DAYS'], ['10', 'CATEGORIES'], [LIVE_N, 'LIVE NOW']].map(([n, l]) => (
                 <div key={l} style={{ padding: '14px 12px', borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
                   <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 24, lineHeight: 1, ...(l === 'LIVE NOW' ? softGrad : { color: '#f8f8f8' }) }}>{n}</div>
                   <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontSize: 9, letterSpacing: '0.16em', color: 'rgba(248,248,248,0.4)', marginTop: 6 }}>{l}</div>
@@ -1070,7 +1100,7 @@ function SocialSection() {
               <span className="so-arrow">↗</span>
             </div>
             <div>
-              <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 11, color: 'rgba(122,231,255,0.8)', marginBottom: 10 }}>{'{ day: 01, status: "live", total: 90 }'}</div>
+              <div style={{ fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 11, color: 'rgba(122,231,255,0.8)', marginBottom: 10 }}>{`{ day: ${LIVE_N}, status: "live", total: 90 }`}</div>
               <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 'clamp(26px,2.6vw,36px)', color: '#f8f8f8', letterSpacing: '-0.02em' }}>GitHub</div>
               <div style={{ fontFamily: 'Inter, sans-serif', fontSize: 14, lineHeight: 1.6, color: 'rgba(248,248,248,0.55)', marginTop: 8 }}>The open code behind every one of the 90 experiences.</div>
             </div>
